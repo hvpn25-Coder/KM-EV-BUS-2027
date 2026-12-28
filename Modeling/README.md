@@ -15,6 +15,18 @@ In the Signals sheet, list the existing field first and separate plain logout na
 
 Battery current (A) and terminal power (kW) are positive during charge. Total battery heat is in kW for `eess_wasteHeat_power` and W for `eess_BatHW_P_SysLossPwr`. The latter used kW in logs predating the drive DC-link channels. `HVB_PackLoss_W` is for one pack.
 
-The two installed motors split torque and power equally. Each motor logs signed DC power in W and DC input current in A, positive for driving. The em1 and em2 pwrLoss channels contain motor losses alone in kW. Inverter losses remain separate. The ideal gearbox reports zero loss, with final-drive losses measured separately. Reserved motor 3 and 4 power, speed and torque channels read zero.
+The two installed motors split torque and power equally. Each motor logs signed DC power in W and DC input current in A, positive for driving. The em1 and em2 pwrLoss channels contain motor losses alone in kW. Inverter, gearbox and final drive losses remain separate. Reserved motor 3 and 4 power, speed and torque channels read zero.
 
-Signals rows 26 and 27 both specify `hvs_zfCetrax_em1_trq`. The logger keeps one field for that shared name and additionally logs `hvs_zfCetrax_em2_trq` for motor 2. The shared name requires identical torque samples.
+Signals rows 26 and 27 map each motor's torque independently to `hvs_zfCetrax_em1_trq` and `hvs_zfCetrax_em2_trq` in Nm. Gearbox output speed uses `hvs_zfCetrax_gbxOut_rotSpeed` in rad/s and gearbox loss uses `hvs_zfCetrax_gbx_pwrLoss_info` in kW.
+
+## Gearbox calibration
+
+The sMP Parameters sheet stores gearbox losses in D53 as `cat(3,[gear 1],[gear 2],[gear 3])`. Each page has 18 rows of shared motor speed in rpm (D10) and 13 columns of combined signed input torque in Nm (D51). D52 lists gear numbers in order. The Simulation GUI also exposes individual cells in Electric Drive under Gearbox power loss. GUI edits apply to that simulation only.
+
+The original grid is a provisional engineering assumption. Its node loss in kW is absolute input kW multiplied by a fraction. Base fractions for gears 1, 2 and 3 are 0.025, 0.018 and 0.012 respectively. Add 0.004 × (rpm / 4000)² and 0.003 × |Nm| / 1300, plus 0.003 during regeneration. The model uses the saved table directly. Editing a breakpoint does not regenerate its loss values.
+
+The lookup clips outside the axes and interpolates between speed and torque nodes within the selected gear. Require nonnegative losses, zero at zero speed or torque and increasing signed output power with input torque. Unloaded drag, oil temperature and shift transients are excluded. Replace the assumptions with measured data when available.
+
+The model subtracts loss in watts divided by input angular speed from combined shaft torque before multiplying by the gear ratio. The protected denominator is at least 0.000001 rad/s. Signed input minus signed output power equals dissipation for both power directions. The CPC uses the maximum mapped regenerative loss fraction together with the axle braking bound to prevent excessive wheel braking. Friction braking supplies any remaining demand.
+
+The logger also saves `hvs_zfCetrax_gbxIn_torque` (Nm), `hvs_zfCetrax_gbxIn_rotSpeed` (rad/s), `hvs_zfCetrax_gbxIn_power_kW` and `hvs_zfCetrax_gbxOut_power_kW` at the configured log interval.

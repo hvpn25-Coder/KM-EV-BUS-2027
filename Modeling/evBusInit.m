@@ -75,6 +75,24 @@ assert(battery.bat_soh<=100,'bat_soh must be positive and at most 100 percent.')
 assert(sMP.dt<=0.05,'Check dt.')
 [drive,sMP.lossReserveW] = readDriveMaps(data);
 sMP.phys.hvs.drvEmot = drive;
+% Combined input shaft, signed torque, common motor rpm and discrete gear.
+gb.inputTorque_Nm=readVector(data,'sMP.phys.hvs.gbx.inputTorque_Nm');
+gb.gearNumber=readVector(data,'sMP.phys.hvs.gbx.gearNumber');
+gb.powerLoss_kW=readLiteral(data,'sMP.phys.hvs.gbx.powerLoss_kW');
+tq=gb.inputTorque_Nm;rpm=drive.emot_nTab_1stD;
+assert(isequal(gb.gearNumber,(1:numel(ratios))'),'Gearbox map pages must be gears 1, 2 and 3 in order.')
+assert(all(diff(tq)>0)&&any(tq==0)&&tq(1)<=2*min(drive.emot_trqMinRow)&&tq(end)>=2*max(drive.emot_trqMaxRow), ...
+    'Gearbox torque must increase, include zero and cover both motors combined.')
+assert(isequal(size(gb.powerLoss_kW),[numel(rpm),numel(tq),numel(ratios)]), ...
+    'Gearbox loss dimensions must match input rpm, signed torque and gear.')
+assert(all(gb.powerLoss_kW>=0,'all')&&all(gb.powerLoss_kW(1,:,:)==0,'all')&&all(gb.powerLoss_kW(:,tq==0,:)==0,'all'), ...
+    'Gearbox losses must be nonnegative and zero at rest or zero torque.')
+% A monotone torque transfer also makes the adjacent gear calculation invertible.
+shaftKW=rpm*tq'*pi/30000;
+assert(all(diff(shaftKW(2:end,:)-gb.powerLoss_kW(2:end,:,:),1,2)>0,'all'), ...
+    'Gearbox output power must increase with signed input torque at every nonzero speed.')
+gb.brakeFactor=1+max(gb.powerLoss_kW(2:end,tq<0,:)./abs(shaftKW(2:end,tq<0)),[],'all');
+sMP.phys.hvs.gbx=gb;
 % Final drive loss is specified at the wheel side for forward motion.
 u = readLiteral(data,'sMP.phys.mec.axle2.axleLoss_y_torqueAxleIn_Nm');
 n = readLiteral(data,'sMP.phys.mec.axle2.axleLoss_x_speedAxleOut_rpm');
@@ -86,7 +104,7 @@ ratio = sMP.global.mec_iDiffAxle;
 assert(all(loss(u>0,:)<ratio*u(u>0),'all'),'Axle loss exceeds available driving torque.')
 axle = struct('axleLoss_y_torqueAxleIn_Nm',u,'axleLoss_x_speedAxleOut_rpm',n,'axleLoss_map_torqueAxleIn_Nm',loss);
 % Bound braking torque at each speed. Friction fills any remaining demand.
-axle.brakeFactor = 1 + max(loss(u<0,:)./(-ratio*u(u<0)),[],1);
+axle.brakeFactor = gb.brakeFactor*(1 + max(loss(u<0,:)./(-ratio*u(u<0)),[],1));
 sMP.phys.mec.axle2 = axle;
 % Peak torque remains the pedal and gear-load calibration reference.
 sMP.torque = max(drive.emot_trqMaxRow);

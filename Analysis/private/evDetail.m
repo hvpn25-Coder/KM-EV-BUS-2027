@@ -1,4 +1,4 @@
-function R=evDetail(R,S,P,c,K)
+function [R,ix]=evDetail(R,S,P,c,K)
 t=S.time; dt=diff(t); n=numel(t);km=S.km;
 E=@(x)trapz(t,x)/3600;
 duration=@(x)trapz(t,double(x));
@@ -25,6 +25,24 @@ R.envelope=[]; test=(1:120)';speed=test/3.6;out=speed*30/(pi*r);
 for j=1:numel(P.ctrl.cpc.dep.iT)
     g=P.ctrl.cpc.dep.iT(j);
     rpm=S.outRPM*ratio*g; tq=S.gearbox/(2*g);
+    % Solve for equal output torque using the candidate gear's own loss page.
+    altLoss=zeros(n,1);
+    if isfield(P.phys.hvs,'gbx')
+        gb=P.phys.hvs.gbx;
+        use=find(abs(S.gear-j)==1 & rpm<=rpmAxis(end) & rpm>0 & tq~=0);
+        rr=rpm(use);omega=max(rr*pi/30,1e-6);
+        target=2*tq(use);
+        lookup=griddedInterpolant({rpmAxis,gb.inputTorque_Nm},gb.powerLoss_kW(:,:,j),'linear','nearest');
+        lo=ones(size(rr))*gb.inputTorque_Nm(1);hi=ones(size(rr))*gb.inputTorque_Nm(end);
+        for iter=1:32
+            mid=(lo+hi)/2;
+            below=mid-1000*lookup(rr,mid)./omega<target;
+            lo(below)=mid(below);hi(~below)=mid(~below);
+        end
+        mid=(lo+hi)/2;altLoss(use)=lookup(rr,mid);
+        tq(use)=mid/2;
+        tq(use(abs(mid-1000*altLoss(use)./omega-target)>1e-5))=NaN;
+    end
     cap=min(interp1(rpmAxis,d.emot_trqMaxRow,clip(rpm,rpmAxis)),P.driveKW*30000./max(pi*rpm,eps));
     low=max(interp1(rpmAxis,d.emot_trqMinRow,clip(rpm,rpmAxis)),-P.regenKW*30000./max(pi*rpm,eps));
     ok=abs(S.gear-j)==1 & rpm<=rpmAxis(end) & tq>=low & tq<=cap & (rpm<=P.shiftRPM | j==3) & S.voltage==V;
@@ -32,14 +50,15 @@ for j=1:numel(P.ctrl.cpc.dep.iT)
         mot=interpn(rpmAxis,torqueAxis,voltAxis,d.emot_mot_pwrLoss,rpm(ok),tq(ok),V(ok));
         inv=interpn(rpmAxis,torqueAxis,voltAxis,d.emot_inv_pwrLoss,rpm(ok),tq(ok),V(ok));
         loss=(mot+inv)/500;
-        dc=S.shaft(ok)+loss+S.aux(ok);
-        delta=S.motor(ok)+S.inverter(ok)-loss;
+        dc=S.gearPower(ok)+altLoss(ok)+loss+S.aux(ok);
+        delta=S.motor(ok)+S.inverter(ok)+S.gearLoss(ok)-loss-altLoss(ok);
         ix=find(ok);better=dc<=S.driveKW(ok)&dc>=-S.chargeKW(ok)&delta>S.alternative(ok);
         S.alternative(ix(better))=delta(better);S.bestGear(ix(better))=j;
     end
     rot=out*ratio*g;
     input=2*g*min(interp1(rpmAxis,d.emot_trqMaxRow,rot,'linear',0),P.driveKW*30000./(pi*rot));
     input(rot>P.shiftRPM & j<3)=0;
+    input=input-g*1000*evGearLoss(P,rot,input/g,j*ones(size(rot)))./(rot*pi/30);
     loss=interp2(a.axleLoss_x_speedAxleOut_rpm,a.axleLoss_y_torqueAxleIn_Nm,a.axleLoss_map_torqueAxleIn_Nm, ...
         clip(out,a.axleLoss_x_speedAxleOut_rpm),clip(input,a.axleLoss_y_torqueAxleIn_Nm));
     R.envelope(:,j)=(input*ratio-loss)/r;
@@ -75,6 +94,11 @@ for side={'Charge','Discharge'}
     addMap([label ' resistance'],'ohm',b.(['socRe' code 'Tab']),b.(['tempRe' code 'Tab']),b.(['res' code 'Tab']),S.soc,S.temp,'SOC (%)','Temperature (°C)',S.heat)
     addMap([label ' limit'],'A',bm.([label 'Limit_Soc']),bm.([label 'Limit_Temp']),bm.([label 'Limit_Current']),S.soc,S.temp,'SOC (%)','Temperature (°C)',abs(S.battery))
 end
+if isfield(P.phys.hvs,'gbx')
+    gb=P.phys.hvs.gbx;
+    addMap('Gearbox loss','kW',gb.inputTorque_Nm,rpmAxis,gb.powerLoss_kW,S.torque,S.rpm, ...
+        'Combined input torque (Nm)','Input speed (rpm)',S.gearLoss)
+end
 R.maps=maps;
 K.clipped=sum(cellfun(@(x)x.clipped,maps));
 % Identify the immediate torque constraint at every sample.
@@ -104,7 +128,7 @@ K.hunts=nnz(hunt);
 K.peakDecelKW=max(S.braking);K.brakeMismatch=max(abs(S.serviceN+max(-S.wheelN,0)-S.brake*P.brake/100));
 K.peakDriveLimit=max(S.driveKW);K.peakChargeLimit=max(S.chargeKW);
 K.maxThermalRate=max(gradient(S.temp,t)*60);
-events={};counts={}; spikes=abs(S.dcError)+abs(S.axleError)+abs(S.driveError);
+events={};counts={}; spikes=abs(S.dcError)+abs(S.axleError)+abs(S.driveError)+abs(S.shaft-S.gearLoss-S.gearPower);
 detect('Speed miss',abs(S.error)>c.speedTolerance,abs(S.error),'km/h',c.minEventSeconds)
 detect('Drive clipping',high,S.request-S.upper,'Nm',c.minEventSeconds)
 detect('Regen clipping',low,S.lower-S.request,'Nm',c.minEventSeconds)
@@ -140,6 +164,7 @@ for key={'motor','inverter','axle','heat'}
     fcut=c.lossCutPct/100;
     screen(key{1},fcut,K.(key{1})*fcut,'Loss only')
 end
+screen('Gearbox',c.lossCutPct/100,K.gearLoss*c.lossCutPct/100,'Loss only')
 screen('Gear selection',0,K.alternative,'Ideal adjacent gear')
 K.driveOnlyClip=duration(motHi&~pHi);K.shaftPowerClip=duration(pHi);
 K.genOnlyClip=duration(motLo&~pLo);K.genPowerClip=duration(pLo);
@@ -193,7 +218,9 @@ end
     function addMap(label,unit,x,y,z,xs,ys,xName,yName,energy)
         ix1=interp1(x,1:numel(x),clip(xs,x),'nearest');iy=interp1(y,1:numel(y),clip(ys,y),'nearest');
         mask=true(n,1);iz=ones(n,1);volts=0;outside=xs~=clip(xs,x)|ys~=clip(ys,y);
-        if size(z,3)>1
+        if strcmp(label,'Gearbox loss')
+            iz=S.gear;outside=outside|~ismember(iz,1:3);
+        elseif size(z,3)>1
             volts=voltAxis;iz=interp1(volts,1:numel(volts),V,'nearest');outside=outside|S.voltage~=V;
         elseif startsWith(label,'Charge'),mask=S.current>0;
         elseif startsWith(label,'Discharge'),mask=S.current<0;

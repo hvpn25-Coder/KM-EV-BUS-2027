@@ -50,6 +50,7 @@ addView(5,'Motor torque limits','curve',lookup(["emot_nTab_1stD","emot_trqMaxRow
 for suffix=["mot","inv"]
     mapView(5,["emot_"+suffix+"_pwrLoss","emot_nTab_1stD","emot_trqTab_2nd","emot_vltTab_3rdD"],'Speed (rpm)','Torque (Nm)')
 end
+mapView(5,["powerLoss_kW","emot_nTab_1stD","inputTorque_Nm","gearNumber"],'Input speed (rpm)','Combined torque (Nm)')
 mapView(7,["axleLoss_map_torqueAxleIn_Nm","axleLoss_y_torqueAxleIn_Nm","axleLoss_x_speedAxleOut_rpm"],'Input torque (Nm)','Output speed (rpm)')
 for direction=["Charge","Discharge"]
     code="Cha";
@@ -162,13 +163,15 @@ fig.Visible='on';
         end
         pages(k).Visible=matlab.lang.OnOffSwitchState(is3D);
         if is3D
-            volts=rows{view.ids(4),3};
+            axisValues=rows{view.ids(4),3};
             old=pages(k).Value;
             if ~isnumeric(old) || isempty(old),old=1;end
             pages(k).ItemsData=[];
-            pages(k).Items=compose('Voltage   %g V',volts(:));
-            pages(k).ItemsData=1:numel(volts);
-            pages(k).Value=min(old,numel(volts));
+            label='Voltage   %g V';
+            if endsWith(rows{view.ids(4),2},'.gearNumber'),label='Gear   %g';end
+            pages(k).Items=compose(label,axisValues(:));
+            pages(k).ItemsData=1:numel(axisValues);
+            pages(k).Value=min(old,numel(axisValues));
         end
         populate(k)
     end
@@ -211,7 +214,10 @@ fig.Visible='on';
                 data=num2cell([0 x(:)';y(:) block]);
                 idsByCell=[0 repmat(ids(3),1,n);repmat(ids(2),m,1) repmat(ids(1),m,n)];
                 ix=[0 1:n;(1:m)' reshape(1:m*n,m,n)+(page-1)*m*n];
-                if numel(ids)==4
+                if numel(ids)==4 && endsWith(rows{ids(4),2},'.gearNumber')
+                    data{1,1}=sprintf('Gear %d',page);
+                    helper='Loss in kW. Speed rows are shared with motor maps.';
+                elseif numel(ids)==4
                     data{1,1}=rows{ids(4),3}(page);
                     idsByCell(1,1)=ids(4);ix(1,1)=page;
                     helper='Top left edits the selected voltage (V).';

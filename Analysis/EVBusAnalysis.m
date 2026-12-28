@@ -23,6 +23,27 @@ list=uitable(cg,'Tag','RunList','ColumnName',{'Include','MAT file','Size (MB)','
     'ColumnEditable',[true false false false],'ColumnFormat',{'logical','char','numeric','char'}, ...
     'ColumnWidth',{75,'3x',95,'2x'},'RowName',{},'CellEditCallback',@changed);
 uilabel(cg,'Text','Vehicle settings come from saved sMP. Engineering targets come from Excel.');
+preview=uitab(tabs,'Title','Drive and battery signals','Tag','SignalPreview');
+pg=uigridlayout(preview,[2 1],'RowHeight',{32,'1x'});
+toolbar=uigridlayout(pg,[1 3],'ColumnWidth',{165,'1x',125},'Padding',[0 0 0 0]);
+filter=uidropdown(toolbar,'Items',{'Electric drive','Battery'},'Tag','SignalGroup','ValueChangedFcn',@showSignals);
+caption=uilabel(toolbar,'Text','Select a reference simulation.');
+uibutton(toolbar,'Text','Refresh signals','ButtonPushedFcn',@readSignals);
+signalTable=uitable(pg,'Tag','SignalTable','ColumnName',{'Measure','Signal','Unit','Minimum','Maximum','Source'}, ...
+    'ColumnWidth',{210,330,65,100,100,215},'RowName',{});
+previewRows=cell(0,7);
+gearTab=uitab(tabs,'Title','Gearbox losses','Tag','GearLossTab');
+gg=uigridlayout(gearTab,[4 1],'RowHeight',{32,115,28,'1x'});
+gearStatus=uilabel(gg,'Text','Select a reference run.');
+gearTable=uitable(gg,'Tag','GearTotals','RowName',{}, ...
+    'ColumnName',{'Gear','Minutes','Drive loss (kWh)','Regen loss (kWh)','Total (kWh)','Peak (kW)','Peak |Nm|','Peak rpm'}, ...
+    'ColumnWidth',{65,95,'1x','1x',110,110,110,110});
+gearBar=uigridlayout(gg,[1 2],'ColumnWidth',{150,'1x'},'Padding',[0 0 0 0]);
+gearPick=uidropdown(gearBar,'Tag','GearPage','Items',{'Gear 1','Gear 2','Gear 3'},'ItemsData',1:3,'ValueChangedFcn',@gearPage);
+uilabel(gearBar,'Text','Saved loss map (kW)     |     Rows are input rpm, columns are combined input torque (Nm).');
+gearGrid=uitable(gg,'Tag','GearMap','ColumnWidth','auto');
+gearData=[];
+tabs.SelectionChangedFcn=@readSignals;
 sections=uitab(tabs,'Title','Report sections');
 sg=uigridlayout(sections,[6 3],'RowHeight',repmat({'1x'},1,6));
 ids={'Configuration','Route','Consumption','Energy','Battery','BMS','Drive','Gears','Dynamics','Driver','Performance','Braking','Auxiliary','Diagnostics','Sensitivity','Comparison','Actions'};
@@ -58,6 +79,53 @@ uibutton(bottom,'Text','Generate HTML report','Tag','Generate','FontWeight','bol
 discover()
 fig.Visible='on';
 
+    function readSignals(~,~)
+        if tabs.SelectedTab==gearTab
+            gearData=[];gearPick.Enable='off';gearGrid.Data=[];gearTable.Data=[];
+            gearGrid.ColumnName={};gearGrid.RowName={};
+            if isempty(paths),gearStatus.Text='Select a reference run.';return,end
+            try
+                snapshot=load(paths{baseline.Value},'logout','sMP');
+                summary=evGearSummary(snapshot.logout,snapshot.sMP);
+                gearTable.Data=round(summary.byGear,5);
+                gearStatus.Text=sprintf('Total gearbox loss %.4f kWh. No calibration map in this historical run.',sum(summary.byGear(:,5)));
+                if summary.mapped
+                    gearData=snapshot.sMP.phys.hvs;
+                    gearStatus.Text=sprintf('Total gearbox loss %.4f kWh     |     Peak %.3f kW     |     Maximum map error %.3g kW', ...
+                        sum(summary.byGear(:,5)),max(summary.byGear(:,6)),summary.mapError);
+                    gearPick.Enable='on';gearPage()
+                end
+            catch err
+                gearStatus.Text=err.message;
+            end
+            return
+        end
+        if tabs.SelectedTab~=preview,return,end
+        previewRows=cell(0,7);
+        signalTable.Data=cell(0,6);
+        if isempty(paths),caption.Text='Select a reference simulation.';return,end
+        try
+            caption.Text='Reading the reference log...';drawnow limitrate nocallbacks
+            saved=load(paths{baseline.Value},'logout');
+            previewRows=evSignalReview(saved.logout,fullfile(fileparts(root),'Modeling'),[]);
+            showSignals()
+        catch err
+            caption.Text=err.message;caption.Tooltip=err.message;
+        end
+    end
+    function gearPage(varargin)
+        if isempty(gearData),return,end
+        gearGrid.Data=gearData.gbx.powerLoss_kW(:,:,gearPick.Value);
+        gearGrid.RowName=cellstr(compose('%g rpm',gearData.drvEmot.emot_nTab_1stD(:)));
+        gearGrid.ColumnName=cellstr(compose('%g',gearData.gbx.inputTorque_Nm(:)));
+    end
+    function showSignals(varargin)
+        groups={'Drive','Battery'};
+        mask=strcmp(previewRows(:,1),groups{find(strcmp(filter.Items,filter.Value),1)});
+        signalTable.Data=previewRows(mask,2:7);
+        caption.Text=sprintf('Reference run    %d signals    |    %d legacy names or units    |    %d unavailable', ...
+            nnz(mask),nnz(startsWith(previewRows(mask,7),'Legacy')),nnz(strcmp(previewRows(mask,7),'Unavailable')));
+    end
     function s=targetText(v)
         s='';if ~isnan(v),s=num2str(v,15);end
     end
@@ -97,9 +165,11 @@ fig.Visible='on';
             baseline.ItemsData=1:numel(paths);baseline.Value=selected(1);
         end
         status.Text=sprintf('%d simulations available. Select the runs to include.',numel(paths));
+        readSignals([],[])
     end
     function setBase(~,~)
         list.Data{baseline.Value,1}=true;
+        readSignals([],[])
     end
     function changed(~,~)
         selected=find(cell2mat(list.Data(:,1)));

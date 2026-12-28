@@ -59,6 +59,35 @@ for i=1:numel(inputs)
     assert(abs(k.draw-k.returned-k.net)<1e-7 && abs(k.climbing-k.descending-k.climb)<1e-7)
     assert(abs(sum(runs{i}.bins.mode.values(:,3))-energy)<1e-7)
     assert(k.balancePct<cfg.balanceTolerancePct && k.aliasError<1e-7 && k.dcResidual<cfg.powerResidualKW)
+    assert(k.gearSpeedError<1e-6 && k.gearResidual<cfg.powerResidualKW)
+    gs=runs{i}.gearSummary;
+    assert(abs(sum(gs.byGear(:,5))-k.gearLoss)<1e-7)
+    assert(abs(k.gearTractionLoss+k.gearRegenLoss-k.gearLoss)<1e-7)
+    if gs.mapped
+        assert(k.gearMapError<1e-7 && k.gearPeakLoss>=0)
+        assert(abs(sum(runs{i}.maps{10}.energy,'all')-k.gearLoss)<1e-7)
+        assert(max(abs(L.hvs_zfCetrax_gbxIn_power_kW-L.hvs_zfCetrax_gbxOut_power_kW-L.hvs_zfCetrax_gbx_pwrLoss_info))<1e-7)
+    end
+    if isfield(L,'hvs_zfCetrax_gbxOut_rotSpeed')
+        speed=L.hvs_zfCetrax_gbxOut_rotSpeed;
+    else
+        speed=L.hvs_zfCetrax_gbxOut_rotspeed;
+    end
+    assert(abs(k.gearPeak-max(speed))<1e-8)
+    if isfile(fullfile(model,'EV_Bus_2027_Model_Info.xlsx'))
+        raw=runs{i}.native;
+        [found,ix]=ismember(runs{i}.trace.time,round(L.sec(:),6));
+        assert(all(found) && max(abs(raw.hvs_zfCetrax_gbxOut_rotSpeed-speed(ix)))<1e-7)
+        if isfield(L,'hvs_zfCetrax_gbx_pwrLoss_info')
+            assert(max(abs(raw.hvs_zfCetrax_gbx_pwrLoss_info-L.hvs_zfCetrax_gbx_pwrLoss_info(ix)))<1e-7)
+        elseif isfield(L,'hvs_zfCetrax_gbx_PwrLoss_info')
+            assert(max(abs(raw.hvs_zfCetrax_gbx_pwrLoss_info-L.hvs_zfCetrax_gbx_PwrLoss_info(ix)))<1e-7)
+        end
+        if isfield(L,'hvs_EMD1_ACT_DcLinkPower')
+            assert(max(abs(raw.eess_BatHW_P_SysLossPwr/1000-raw.eess_wasteHeat_power))<1e-7)
+            assert(max(abs(raw.hvs_EMD1_ACT_Motorspeed*pi/30-raw.hvs_zfCetrax_em1_rotSpeed))<1e-7)
+        end
+    end
     fprintf('%s   %.3f km   %.4f kWh   %.5f%% residual\n',runs{i}.file,k.km,k.net,k.balancePct)
 end
 fprintf('Passed integration, event, input, alias and HTML checks for %d runs.\n',numel(inputs))

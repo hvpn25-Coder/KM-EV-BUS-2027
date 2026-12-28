@@ -36,6 +36,12 @@ Omit sections to include all chapters. Available optional IDs are Configuration,
 
 ## Reading the report
 
+Select a reference file and open **Gearbox losses** to inspect its per-gear totals and saved calibration pages. Under **Gears & axle** in the HTML report, select the gear and switch between calibration, residence time and dissipated energy. Totals use the full logs. Map occupancy assigns each sample to its nearest calibration point. An older file without a map retains its original logged losses and has no calibration pages. Neither the GUI nor HTML substitutes today's calibration into a historical simulation.
+
+Open **Drive and battery signals** in the GUI to inspect the reference file. The table shows each name, native unit, full-run minimum and maximum, and whether the value was recorded under a legacy name. The Battery and Motors & inverters chapters have selectable traces with the same units. The Gears & axle chapter separates gearbox loss from axle loss.
+
+Current logs use `hvs_zfCetrax_gbxOut_rotSpeed` in rad/s and `hvs_zfCetrax_gbx_pwrLoss_info` in kW. Older names remain readable. Electrical power at the DC link is logged in W, motor loss in kW and inverter loss in W. Battery terminal power is positive when charging. Total battery heat appears in kW and W, while older runs without DC-link channels used kW for both heat aliases. Energy sums count each physical flow once.
+
 - Use the run selector to switch the active vehicle. The comparison reference stays fixed. Only exact saved route-array matches get a power overlay. Compare configuration differences and initial conditions before attributing an effect.
 - Drag across a time series to zoom and double-click to reset. Switch between elapsed time and distance. Event charts use the selected episode. The maps show calibration values, occupancy and energy by nearest operating cell.
 - **KPI ↓** exports all selected valid simulations with units. Print / PDF prints the current view. Open any collapsed details you need first.

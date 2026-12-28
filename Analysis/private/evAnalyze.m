@@ -12,6 +12,47 @@ for name=fieldnames(L)'
         'Invalid type, length or nonfinite samples in logout.%s.',name{1})
     L.(name{1})=double(x(:));
 end
+rawLog=L;
+if ~ismember('HVB_AvgCellTemp',R.fields),rawLog=rmfield(rawLog,'HVB_AvgCellTemp');end
+% Keep historical MAT files readable. All energy calculations use kW.
+if ~isfield(L,'hvs_zfCetrax_gbxOut_rotSpeed')
+    L.hvs_zfCetrax_gbxOut_rotSpeed=L.hvs_zfCetrax_gbxOut_rotspeed;
+    R.notes{end+1}='Read the legacy gearbox output speed spelling in rad/s.';
+end
+if ~isfield(L,'hvs_zfCetrax_gbx_pwrLoss_info')
+    if isfield(L,'hvs_zfCetrax_gbx_PwrLoss_info')
+        L.hvs_zfCetrax_gbx_pwrLoss_info=L.hvs_zfCetrax_gbx_PwrLoss_info;
+        R.notes{end+1}='Read the legacy gearbox loss spelling in kW.';
+    else
+        L.hvs_zfCetrax_gbx_pwrLoss_info=zeros(n,1);
+        R.notes{end+1}='No gearbox loss recorded. Assumed the original ideal gearbox for energy accounting.';
+    end
+end
+aliasError=0;
+if isfield(L,'hvs_zfCetrax_drive_emot_voltage') && isfield(L,'eess_PresBatVolt')
+    aliasError=max(abs(L.hvs_zfCetrax_drive_emot_voltage-L.eess_PresBatVolt));
+end
+for motor=1:2
+    prefix=sprintf('hvs_EMD%d_',motor);
+    pairs={[prefix 'ACT_DcLinkPower'],[prefix 'DC_kW'],.001; ...
+        sprintf('hvs_zfCetrax_em%d_pwrLoss',motor),[prefix 'MotorLoss_W'],1000; ...
+        sprintf('hvs_zfCetrax_em%d_trq',motor),[prefix 'ACT_Torque_Nm'],1; ...
+        sprintf('hvs_zfCetrax_em%d_rotSpeed',motor),[prefix 'ACT_Motorspeed'],30/pi};
+    for pair=1:size(pairs,1)
+        src=pairs{pair,1};dst=pairs{pair,2};
+        if ~isfield(L,src),continue,end
+        converted=L.(src)*pairs{pair,3};
+        if isfield(L,dst)
+            aliasError=max(aliasError,max(abs(L.(dst)-converted)));
+        end
+        if pair<3 || ~isfield(L,dst),L.(dst)=converted;end
+    end
+    amps=sprintf('hvs_zfCetrax_pe%d_curDC',motor);
+    if isfield(L,amps)&&isfield(L,'hvs_zfCetrax_drive_emot_voltage')
+        watts=L.(amps).*L.hvs_zfCetrax_drive_emot_voltage;
+        aliasError=max(aliasError,max(abs(watts/1000-L.([prefix 'DC_kW']))));
+    end
+end
 R.route=evRoute(P,modelDir);
 R.parameters=rmfield(P,'route');
 B=P.phys.eess;G=P.global;A=P.phys.mec.axle2;
@@ -49,6 +90,9 @@ S.dc=L.hvs_EMD1_DC_kW+L.hvs_EMD2_DC_kW;
 S.motor=(L.hvs_EMD1_MotorLoss_W+L.hvs_EMD2_MotorLoss_W)/1000;
 S.inverter=(L.hvs_EMD1_InverterLoss_W+L.hvs_EMD2_InverterLoss_W)/1000;
 S.gearbox=L.hvs_zfCetrax_gbxOut_torque;
+S.gearOmega=L.hvs_zfCetrax_gbxOut_rotSpeed;
+S.gearLoss=L.hvs_zfCetrax_gbx_pwrLoss_info;
+S.gearPower=S.gearbox.*S.gearOmega/1000;
 S.wheelN=L.mec_veh_FWheelTraction_info;S.wheel=S.wheelN.*v/1000;
 S.airN=L.mec_veh_FiAirDrag_info;S.gradeN=L.mec_veh_FiGradesRes_info;
 S.rollN=zeros(n,1);S.serviceN=S.rollN;S.friction=S.rollN;
@@ -66,19 +110,20 @@ S.outTorque=L.mec_axle_TorqueOut_Nm;S.lossNm=L.mec_axle_TorqueLoss_Nm;
 S.regen=max(-S.wheel,0);S.braking=S.regen+S.friction;
 S.required=S.inertia+S.gradeN+S.rollN+S.airN+S.serviceN;
 S.forceError=S.wheelN-S.required;
-S.available=(S.upper.*S.ratio*ratio-axleLoss(A,S.upper.*S.ratio,S.outRPM))/radius;
+availableTorque=(S.upper-1000*evGearLoss(P,S.rpm,S.upper,S.gear)./max(w,1e-6)).*S.ratio;
+S.available=(availableTorque*ratio-axleLoss(A,availableTorque,S.outRPM))/radius;
 S.forceMargin=S.available-S.required;
 S.dcError=S.battery-S.aux-S.dc;
 S.driveError=S.dc-S.motor-S.inverter-S.shaft;
-S.axleError=S.shaft-S.axle-S.wheel;
+S.axleError=S.gearPower-S.axle-S.wheel;
 S.net=cumtrapz(t,S.battery)/3600;
 S.kinetic=mass*(v.^2-v(1)^2)/7.2e6;
-S.residual=S.net-cumtrapz(t,S.aux+S.motor+S.inverter+S.axle+S.friction+S.drag+S.rolling+S.climb)/3600-S.kinetic;
+S.residual=S.net-cumtrapz(t,S.aux+S.motor+S.inverter+S.gearLoss+S.axle+S.friction+S.drag+S.rolling+S.climb)/3600-S.kinetic;
 S.altitude=cumtrapz(t,S.gradeN.*v)/(mass*P.g);
 S.sag=S.ocv-S.voltage;
 S.thermalOut=packs*P.cool*(S.temp-S.ambient)/1000;
 S.dcCapture=max(-S.dc,0);
-S.loss=S.motor+S.inverter+S.axle+S.heat;
+S.loss=S.motor+S.inverter+S.gearLoss+S.axle+S.heat;
 K.samples=n;K.duration=t(end)-t(1);K.km=S.km(end);K.step=median(diff(t));
 K.targetKm=trapz(P.route(:,1),P.route(:,2))/3600;
 K.distanceError=1000*(K.targetKm-K.km);K.completion=pct(K.km,K.targetKm);
@@ -126,7 +171,17 @@ pow=evSummary(t,S.battery);K.draw=pow.draw;K.returned=pow.returned;K.net=pow.net
 for key={'heat','motor','inverter','axle','friction','rolling','drag','climb','aux','regen','braking','thermalOut'}
     K.(key{1})=E(S.(key{1}));
 end
-K.kinetic=S.kinetic(end);K.stored=K.net+K.heat;K.losses=K.motor+K.inverter+K.axle;
+K.gearLoss=E(S.gearLoss);K.gearPeak=max(S.gearOmega);
+R.gearSummary=evGearSummary(L,P);
+K.gearMapError=R.gearSummary.mapError;
+K.gearPeakLoss=max(S.gearLoss);
+K.gearTractionLoss=E(S.gearLoss.*(S.shaft>=0));
+K.gearRegenLoss=K.gearLoss-K.gearTractionLoss;
+K.gearDriveEfficiency=pct(E(max(S.gearPower,0)),E(max(S.shaft,0)));
+K.gearRegenEfficiency=pct(E(max(-S.shaft,0)),E(max(-S.gearPower,0)));
+K.gearResidual=max(abs(S.shaft-S.gearLoss-S.gearPower));
+K.gearSpeedError=max(abs(S.gearOmega.*S.ratio-w));
+K.kinetic=S.kinetic(end);K.stored=K.net+K.heat;K.losses=K.motor+K.inverter+K.gearLoss+K.axle;
 K.climbing=E(max(S.climb,0));K.descending=E(max(-S.climb,0));
 K.residual=S.residual(end);K.balancePct=pct(abs(K.residual),K.draw);
 K.thermalStored=packs*P.heatCap*K.tempRise/3.6e6;
@@ -144,7 +199,7 @@ K.mechanical=E(max(S.shaft,0));K.mechRecovery=E(max(-S.shaft,0));K.wheel=E(max(S
 K.auxRecovered=E(min(S.aux,S.dcCapture));K.regenShare=pct(K.regen,K.braking);
 K.capture=pct(K.returned,K.braking);K.regenEfficiency=pct(K.returned,K.regen);
 K.driveEff=pct(K.mechanical,K.electrical);K.recoveryEff=pct(K.elecRecovery,K.mechRecovery);
-K.axleEff=pct(K.wheel,K.mechanical);
+K.axleEff=pct(K.wheel,E(max(S.gearPower,0)));
 K.efficiency=pct(K.wheel,E(S.battery.*(S.shaft>0)));
 K.forceResidual=max(abs(S.forceError(moving)),[],'omitnan');if isempty(K.forceResidual),K.forceResidual=NaN;end
 K.dcResidual=max(abs(S.dcError));K.driveResidual=max(abs(S.driveError));K.axleResidual=max(abs(S.axleError));
@@ -153,7 +208,7 @@ K.torqueViolation=max([0;S.torque-S.motorMax;S.motorMin-S.torque]);
 K.controlError=max(abs(S.torque-max(S.lower,min(S.request,S.upper))));
 K.gearError=nnz(~ismember(S.gear,1:numel(P.ctrl.cpc.dep.iT)));
 K.badSOC=nnz(S.soc<0|S.soc>100);K.badVoltage=nnz(S.voltage<=0);
-K.aliasError=0;
+K.aliasError=aliasError;
 % The drive DC-link logging revision changed SysLossPwr from kW to W.
 heatAlias=S.heat;
 if isfield(L,'hvs_EMD1_ACT_DcLinkPower')
@@ -181,7 +236,13 @@ end
 S.eta=NaN(n,1);tr=S.shaft>c.minimumPowerKW;re=S.shaft<-c.minimumPowerKW;
 S.eta(tr)=100*S.shaft(tr)./S.dc(tr);S.eta(re)=100*S.dc(re)./S.shaft(re);
 K.lowEfficiency=sec(S.eta<c.lowEfficiencyPct);
-R=evDetail(R,S,P,c,K);
+[R,ix]=evDetail(R,S,P,c,K);
+try
+    [R.signalRows,R.native]=evSignalReview(rawLog,modelDir,ix);
+catch err
+    R.signalRows={};R.native=struct;
+    R.notes{end+1}=['Signal catalogue unavailable. ' err.message];
+end
 end
 
 function y=positive(x)

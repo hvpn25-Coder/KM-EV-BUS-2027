@@ -40,7 +40,7 @@ logout.hvs_zfCetrax_em1_trqPotential_max = a(:,2);
 logout.hvs_zfCetrax_em1_trqPotential_min = a(:,3);
 logout.hvs_EMD1_ACT_Motorspeed = a(:,4); % RPM, shared by both motors
 logout.hvs_zfCetrax_gbxOut_torque = a(:,5);
-logout.hvs_zfCetrax_gbxOut_rotspeed = a(:,6); % rad/s
+logout.hvs_zfCetrax_gbxOut_rotSpeed = a(:,6); % rad/s
 logout.hvs_zfCetrax_gbx_gearAct = a(:,7);
 logout.hvs_zfCetrax_gbx_gearRatio = a(:,8);
 logout.hvs_EMD2_ACT_Torque_Nm = a(:,9);
@@ -55,14 +55,16 @@ logout.hvs_EMD1_DC_kW = a(:,13);
 logout.hvs_EMD2_DC_kW = a(:,13);
 % The two installed motors share voltage, speed, torque and DC power equally.
 logout.hvs_zfCetrax_drive_emot_voltage = a(:,17);
-logout.hvs_zfCetrax_gbx_PwrLoss_info = a(:,18);
+logout.hvs_zfCetrax_gbx_pwrLoss_info = a(:,18); % kW
+logout.hvs_zfCetrax_gbxIn_torque = a(:,1)+a(:,9); % Nm, both motors
+logout.hvs_zfCetrax_gbxIn_rotSpeed = a(:,4)*pi/30; % rad/s
+logout.hvs_zfCetrax_gbxIn_power_kW = logout.hvs_zfCetrax_gbxIn_torque.*logout.hvs_zfCetrax_gbxIn_rotSpeed/1000;
+logout.hvs_zfCetrax_gbxOut_power_kW = a(:,5).*a(:,6)/1000;
 logout.hvs_EMD2_ACT_Motorspeed = a(:,4);
 for k = 1:2
     logout.(sprintf('hvs_EMD%d_ACT_DcLinkPower',k)) = a(:,15);
     logout.(sprintf('hvs_zfCetrax_pe%d_curDC',k)) = a(:,16);
     logout.(sprintf('hvs_zfCetrax_em%d_pwrLoss',k)) = a(:,12)/1000;
-    % Keep separate motor aliases even when Excel repeats em1_trq.
-    logout.(sprintf('hvs_zfCetrax_em%d_trq',k)) = logout.(sprintf('hvs_EMD%d_ACT_Torque_Nm',k));
 end
 % Reserved channels for motors absent from this two-motor vehicle.
 inactive = zeros(size(logout.sec));

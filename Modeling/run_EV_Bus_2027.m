@@ -26,15 +26,14 @@ for i = 1:numel(names)
         v = signal; % km/h
     elseif contains(names(i),'mec_veh_transpos')
         distanceKm = signal;
-    elseif contains(names(i),'gbxOut_rotspeed')
-        assert(all(abs(signal-L.hvs_zfCetrax_gbxOut_rotspeed)<1e-8),'Gearbox speed must be rad/s.')
+    elseif contains(names(i),'gbxOut_rotSpeed')
+        assert(all(abs(signal-L.hvs_zfCetrax_gbxOut_rotSpeed)<1e-8),'Gearbox speed must be rad/s.')
     end
 end
 I = L.eess_PresBatCur;
 battery = P.phys.eess;
 assert(all(abs(L.eess_BatHW_P_SysLossPwr-battery.HVBA_n*L.HVB_PackLoss_W)<1e-6),'Battery heat must be watts.')
 assert(all(abs(L.hvs_zfCetrax_drive_emot_voltage-L.eess_PresBatVolt)<1e-6),'Drive voltage mismatch.')
-assert(all(L.hvs_zfCetrax_gbx_PwrLoss_info==0),'Ideal gearbox must be lossless.')
 for k=3:4
     for channel={'DcLinkPower','Torque_Nm','Motorspeed'}
         assert(all(L.(sprintf('hvs_EMD%d_ACT_%s',k,channel{1}))==0),'Inactive motor channel is nonzero.')
@@ -79,6 +78,7 @@ minNm = max(interp1(d.emot_nTab_1stD,d.emot_trqMinRow,speed),-P.regenKW*1000./ma
 dc = zeros(size(t));
 for k = 1:2
     torque = L.(sprintf('hvs_EMD%d_ACT_Torque_Nm',k));
+    assert(isequal(torque,L.(sprintf('hvs_zfCetrax_em%d_trq',k))),'Motor %d torque alias mismatch.',k)
     upper = L.(sprintf('hvs_zfCetrax_em%d_trqPotential_max',k));
     lowerNm = L.(sprintf('hvs_zfCetrax_em%d_trqPotential_min',k));
     assert(all(torque>=lowerNm-1e-6 & torque<=upper+1e-6),'Motor %d exceeds torque limits.',k)
@@ -110,13 +110,20 @@ for k = 1:2
 end
 assert(all(abs(dc+(I+L.hvs_dcLink_aux_current).*L.eess_PresBatVolt/1000)<1e-6),'DC link power imbalance.')
 assert(all(L.ENM_RecupPwrLim_Cval>=0 & L.ENM_TracPwrLim_Cval>=0),'Invalid power magnitude.')
-gearRPM = L.hvs_zfCetrax_gbxOut_rotspeed*30/pi;
+gearRPM = L.hvs_zfCetrax_gbxOut_rotSpeed*30/pi;
 gear = L.hvs_zfCetrax_gbx_gearAct;
 ratios = P.ctrl.cpc.dep.iT(:);
 assert(all(ismember(gear,1:3)) && all(ratios(gear)==L.hvs_zfCetrax_gbx_gearRatio),'Gear selection mismatch.')
 assert(all(L.hvs_EMD1_ACT_Motorspeed(gear<3)<=P.shiftRPM+1e-6),'Lower gear exceeds RPM guard.')
 assert(all(abs(gearRPM.*L.hvs_zfCetrax_gbx_gearRatio-L.hvs_EMD1_ACT_Motorspeed)<1e-6),'Gear speed mismatch.')
-assert(all(abs(T.*L.hvs_zfCetrax_gbx_gearRatio-L.hvs_zfCetrax_gbxOut_torque)<1e-6),'Gear torque mismatch.')
+gb=P.phys.hvs.gbx;
+mapKW=interpn(d.emot_nTab_1stD,gb.inputTorque_Nm,gb.gearNumber,gb.powerLoss_kW,speed,T,gear,'linear');
+gbKW=L.hvs_zfCetrax_gbx_pwrLoss_info;
+assert(all(abs(mapKW-gbKW)<1e-7 & gbKW>=-1e-10),'Gearbox loss lookup mismatch.')
+assert(all(abs(L.hvs_zfCetrax_gbxIn_power_kW-L.hvs_zfCetrax_gbxOut_power_kW-gbKW)<1e-7),'Gearbox power balance mismatch.')
+netTorque=T-gbKW*1000./max(omega,1e-6);
+assert(all(abs(netTorque.*L.hvs_zfCetrax_gbx_gearRatio-L.hvs_zfCetrax_gbxOut_torque)<1e-6),'Gear torque mismatch.')
+fprintf('Gearbox loss %.4f kWh. Peak %.3f kW.\n',trapz(t,gbKW)/3600,max(gbKW))
 regen = max(0,-L.mec_veh_FWheelTraction_info);
 assert(all(abs(regen+friction-P.brake*L.drv_Brkpdl_pos)<1e-5),'Brake blending mismatch.')
 % Match the forward-only velocity clamp used in the dynamics subsystem.
@@ -143,9 +150,9 @@ tout = tin*ratio-lossNm;
 assert(all(abs(lossNm-L.mec_axle_TorqueLoss_Nm)<1e-6 & abs(tout-L.mec_axle_TorqueOut_Nm)<1e-6),'Axle map mismatch.')
 assert(all(abs(tout/radiusM-L.mec_veh_FWheelTraction_info)<1e-6),'Final drive force mismatch.')
 lossKW = L.mec_axle_PowerLoss_kW;
-assert(all(lossKW>=0 & abs(lossKW-(tin.*L.hvs_zfCetrax_gbxOut_rotspeed-tout.*outRPM*pi/30)/1000)<1e-6),'Axle power imbalance.')
+assert(all(lossKW>=0 & abs(lossKW-(tin.*L.hvs_zfCetrax_gbxOut_rotSpeed-tout.*outRPM*pi/30)/1000)<1e-6),'Axle power imbalance.')
 fprintf('Final drive losses %.3f kWh. Peak %.3f kW. Axle input %.1f to %.1f Nm. Peak %.1f rpm.\n',trapz(t,lossKW)/3600,max(lossKW),min(tin),max(tin),max(outRPM))
-assert(all(abs(v/3.6*ratio/radiusM-L.hvs_zfCetrax_gbxOut_rotspeed)<1e-6),'Final drive speed mismatch.')
+assert(all(abs(v/3.6*ratio/radiusM-L.hvs_zfCetrax_gbxOut_rotSpeed)<1e-6),'Final drive speed mismatch.')
 assert(all(friction>=0 & brakeKW>=0 & abs(brakeKW-friction.*v/3600)<1e-6),'Service brake power mismatch.')
 errorRMS = sqrt(mean((v-L.drv_v_des_kmh).^2));
 targetKm = trapz(P.route(:,1),P.route(:,2))/3600;
