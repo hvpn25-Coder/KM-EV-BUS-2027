@@ -1,0 +1,20 @@
+{
+  "speedTolerance": 1, "lowEfficiencyPct": 80, "lossPercentile": 98, "temperatureRate": 0.1, "powerResidualKW": 0.1, "maxEvents": 48,
+  "nearLimit": 0.98,
+  "balanceTolerancePct": 1,
+  "stopSpeedKmh": 0.5,
+  "minStopSeconds": 2,
+  "minEventSeconds": 0.5,
+  "eventWindowSeconds": 15,
+  "minimumPowerKW": 1,
+  "gearHuntSeconds": 10,
+  "segmentKm": 1,
+  "socFloor": 10,
+  "socCeiling": 90,
+  "passengers": 0,
+  "reductionsPct": [5,10],
+  "auxCutsKW": [1,2],
+  "lossCutPct": 10,
+  "targets": {"consumption":null,"rmse":null,"temperature":null,"capture":null,"currentUtil":null,"efficiency":null,"jerk":null,"shiftsPerKm":null}
+}
+

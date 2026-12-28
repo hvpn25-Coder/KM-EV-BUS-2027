@@ -1,0 +1,124 @@
+function EVBusAnalysis
+% Select saved EV bus simulations, a baseline and report options.
+root=fileparts(mfilename('fullpath'));
+simDir=fullfile(fileparts(root),'Simulation');
+c=jsondecode(fileread(fullfile(root,'Config','analysis.json')));
+paths={};output=fullfile(root,'Results');
+fig=uifigure('Name','EV Bus 2027 | Engineering analysis','Visible','off','Position',[95 70 1110 720]);
+grid=uigridlayout(fig,[6 1],'RowHeight',{36,32,'1x',30,32,40},'Padding',[16 12 16 14]);
+titleRow=uigridlayout(grid,[1 3],'ColumnWidth',{'1x',140,130},'Padding',[0 0 0 0]);
+uilabel(titleRow,'Text','Vehicle energy and performance review','FontSize',20,'FontWeight','bold');
+uibutton(titleRow,'Text','Add MAT files','ButtonPushedFcn',@browse);
+uibutton(titleRow,'Text','Refresh folder','ButtonPushedFcn',@discover);
+baseRow=uigridlayout(grid,[1 2],'ColumnWidth',{130,'1x'},'Padding',[0 0 0 0]);
+uilabel(baseRow,'Text','Reference run','FontWeight','bold');
+baseline=uidropdown(baseRow,'Tag','Reference','ValueChangedFcn',@setBase);
+tabs=uitabgroup(grid);
+choose=uitab(tabs,'Title','Simulation results');
+cg=uigridlayout(choose,[3 1],'RowHeight',{24,'1x',25});
+uilabel(cg,'Text','Select one or more completed simulations. The reference is included automatically.');
+list=uitable(cg,'Tag','RunList','ColumnName',{'Include','MAT file','Size (MB)','Location'}, ...
+    'ColumnEditable',[true false false false],'ColumnFormat',{'logical','char','numeric','char'}, ...
+    'ColumnWidth',{75,'3x',95,'2x'},'RowName',{},'CellEditCallback',@changed);
+uilabel(cg,'Text','Parameter values come from each saved sMP. Excel supplies descriptions only.');
+sections=uitab(tabs,'Title','Report sections');
+sg=uigridlayout(sections,[6 3],'RowHeight',repmat({'1x'},1,6));
+ids={'Configuration','Route','Consumption','Energy','Battery','BMS','Drive','Gears','Dynamics','Driver','Performance','Braking','Auxiliary','Diagnostics','Sensitivity','Comparison','Actions'};
+labels={'Vehicle configuration','Route and duty cycle','Consumption and range','Energy balance','Battery and thermal','BMS limits','Motors and inverters','Gears and final drive','Road loads','Speed tracking','Vehicle capability','Brake recovery','Auxiliary loads','Diagnostic events','Sensitivity estimates','Run comparison','Recommendations'};
+checks=gobjects(size(ids));
+for j=1:numel(ids),checks(j)=uicheckbox(sg,'Text',labels{j},'Value',true);end
+uilabel(sg,'Text','Overview, quality and methods always included.','WordWrap','on');
+opts=uitab(tabs,'Title','Targets and assumptions');
+og=uigridlayout(opts,[2 1],'RowHeight',{40,'1x'});
+uilabel(og,'Text','Blank project targets remain unclassified. Edit a value and press Enter. These settings apply to this report only. Persistent defaults are in Config/analysis.json.','WordWrap','on');
+targetNames={'consumption','rmse','temperature','capture','currentUtil','efficiency','jerk','shiftsPerKm'};
+descriptions={'Maximum terminal consumption (kWh/100 km)','Maximum speed RMS error (km/h)','Maximum pack temperature (°C)','Minimum braking capture (%)','Maximum BMS utilization (%)','Minimum traction efficiency (%)','Maximum RMS jerk (m/s³)','Maximum shifts/km'};
+extra={'socFloor','socCeiling','passengers','speedTolerance','nearLimit','balanceTolerancePct','segmentKm','eventWindowSeconds','minEventSeconds','gearHuntSeconds','lowEfficiencyPct','lossPercentile'};
+tdata=cell(numel(targetNames)+numel(extra),3);
+for j=1:numel(targetNames)
+    key=targetNames{j};tdata(j,:)={'Target',descriptions{j},num2str(c.targets.(key))};
+end
+for j=1:numel(extra)
+    tdata(numel(targetNames)+j,:)={'Setting',extra{j},num2str(c.(extra{j}))};
+end
+values=uitable(og,'Data',tdata,'ColumnName',{'Type','Metric','Value'},'ColumnWidth',{110,'1x',160}, ...
+    'ColumnEditable',[false false true],'RowName',{});
+folderRow=uigridlayout(grid,[1 2],'ColumnWidth',{130,'1x'},'Padding',[0 0 0 0]);
+uibutton(folderRow,'Text','Output folder','ButtonPushedFcn',@pickFolder);
+displayFolder=uieditfield(folderRow,'text','Value',output,'Editable','off');
+auto=uicheckbox(grid,'Value',true,'Text','Open the finished HTML in the default web browser','Tag','AutoOpen');
+bottom=uigridlayout(grid,[1 2],'ColumnWidth',{'1x',205},'Padding',[0 0 0 0]);
+status=uilabel(bottom,'WordWrap','on','Tag','ReportStatus');
+uibutton(bottom,'Text','Generate HTML report','Tag','Generate','FontWeight','bold','ButtonPushedFcn',@generate);
+discover()
+fig.Visible='on';
+
+    function discover(~,~)
+        f=dir(fullfile(simDir,'*.mat'));
+        paths={};
+        if ~isempty(f),paths=fullfile({f.folder},{f.name});end
+        fillList(1)
+    end
+    function browse(~,~)
+        [names,folder]=uigetfile('*.mat','Choose saved simulations',simDir,'MultiSelect','on');
+        if isequal(names,0),return,end
+        old=find(cell2mat(list.Data(:,1)));
+        files=fullfile(folder,cellstr(names));
+        paths=unique([paths(:);files(:)],'stable')';
+        fillList([old(:);find(ismember(paths(:),files))])
+    end
+    function fillList(selected)
+        tab=cell(numel(paths),4);
+        for i=1:numel(paths)
+            f=dir(paths{i});
+            tab(i,:)={ismember(i,selected),f.name,round(f.bytes/1e6,1),f.folder};
+        end
+        list.Data=tab;baseline.ItemsData=[];baseline.Items=tab(:,2)';
+        if ~isempty(paths)
+            baseline.ItemsData=1:numel(paths);baseline.Value=selected(1);
+        end
+        status.Text=sprintf('%d simulations available. Select the runs to include.',numel(paths));
+    end
+    function setBase(~,~)
+        list.Data{baseline.Value,1}=true;
+    end
+    function changed(~,~)
+        selected=find(cell2mat(list.Data(:,1)));
+        if ~isempty(selected)&&~ismember(baseline.Value,selected),baseline.Value=selected(1);end
+        status.Text=sprintf('%d simulations selected.',numel(selected));
+    end
+    function pickFolder(~,~)
+        folder=uigetdir(output);
+        if ischar(folder),output=folder;displayFolder.Value=output;end
+    end
+    function generate(~,~)
+        progress=uiprogressdlg(fig,'Title','Vehicle analysis','Message','Loading inputs and checking physical balances...','Indeterminate','on');
+        cleanup=onCleanup(@()close(progress));
+        try
+            selected=find(cell2mat(list.Data(:,1)));
+            assert(~isempty(selected),'Select at least one result.')
+            selected=[baseline.Value;setdiff(selected(:),baseline.Value,'stable')];
+            cfg=c;
+            for i=1:size(tdata,1)
+                value=strtrim(string(values.Data{i,3}));x=str2double(value);
+                if i<=numel(targetNames)
+                    assert(value=="" || (isreal(x)&&isfinite(x)),'Invalid target in row %d.',i)
+                    cfg.targets.(targetNames{i})=x;
+                else
+                    assert(isreal(x)&&isfinite(x)&&x>=0,'Invalid setting in row %d.',i)
+                    cfg.(extra{i-numel(targetNames)})=x;
+                end
+            end
+            include=[{'Overview'} ids([checks.Value])];
+            drawnow
+            [file,finished]=evBusReport(paths(selected),output,cfg,include);
+            status.Text=sprintf('Generated %d of %d runs. %s',numel(finished),numel(selected),file);
+            status.Tooltip=file;
+            if auto.Value,web(file,'-browser');end
+        catch err
+            status.Text=err.message;
+            clear cleanup
+            uialert(fig,err.message,'Cannot generate report')
+        end
+    end
+end

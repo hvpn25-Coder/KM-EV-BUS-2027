@@ -1,0 +1,69 @@
+
+Simulink Agentic Toolkit - Health Check
+========================================
+
+Prerequisites
+  ✓ MATLAB 25.1.0.2943329 (R2025a)
+  ✓ Simulink installed and licensed
+
+Installation
+  ✓ Running from a repository checkout: C:\TempData\Github\simulink-agentic-toolkit
+  ✓ Toolkit version: tools 1.0.39 (repository checkout at commit 716731d5f)
+  ⚠ Files from an earlier setup found: setupAgenticToolkit files in C:\Users\Karuna\.matlab\agentic-toolkits
+    Fix: Remove them by running the Agentic Toolkit Installer, or see Migrate-from-Previous-Installation.md.
+  ✓ MCP server 0.11.1 (legacy setupAgenticToolkit install): C:\Users\Karuna\.matlab\agentic-toolkits\bin\matlab-mcp-server.exe
+
+Toolkit
+  ✓ All 9 MCP tools available
+  ✓ Internal toolkit packages resolve correctly
+
+MATLAB Session
+  ✓ This MATLAB session is shared. Agents can connect to it.
+
+Components
+  ✓ Diagnostic capture operational
+  ✓ Block layout engine operational
+
+========================================
+Result: PASS (1 warning(s))
+
+To check installed skills and configured agents, run this in a terminal,
+in the folder where you downloaded the Agentic Toolkit Installer:
+  .\agentic-toolkit-installer.exe status
+
+                   found: 0
+            settingsPath: ''
+                 enabled: 0
+                dataRoot: ''
+                gatePass: 1
+             kgIndexPath: ''
+           librariesPath: ''
+              policyPath: ''
+                    tier: ''
+           ignoredLegacy: 0
+       ignoredLegacyPath: ''
+    pointerTargetMissing: 0
+       pointerTargetPath: ''
+
+                   found: 0
+            settingsPath: ''
+                 enabled: 0
+                dataRoot: ''
+                gatePass: 1
+             kgIndexPath: ''
+           librariesPath: ''
+              policyPath: ''
+                    tier: ''
+           ignoredLegacy: 0
+       ignoredLegacyPath: ''
+    pointerTargetMissing: 0
+       pointerTargetPath: ''
+
+
+<strong>Codex is connected to MATLAB via the MATLAB MCP server.
+Now you can use Codex to work with MATLAB.</strong>
+
+
+<strong>Codex is connected to MATLAB via the MATLAB MCP server.
+Now you can use Codex to work with MATLAB.</strong>
+

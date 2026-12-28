@@ -1,0 +1,73 @@
+function runAnalysisTests(inputs)
+% Check the analysis against analytic cases and selected saved runs.
+root=fileparts(mfilename('fullpath'));
+model=fullfile(fileparts(root),'Modeling');
+if nargin==0
+    f=dir(fullfile(fileparts(root),'Simulation','*.mat'));
+    inputs=fullfile({f.folder},{f.name});
+end
+inputs=cellstr(string(inputs));
+assert(~isempty(inputs),'Supply at least one complete saved run.')
+z=evSummary([0;3600],[-2;2]);
+assert(z.net==0 && z.draw==.5 && z.returned==.5)
+z=evSummary([0;1800;7200],[4;4;4]);
+assert(z.net==8 && z.draw==8 && z.returned==0)
+z=evSummary([0;3600],[-3;-3]);
+assert(z.net==-3 && z.draw==0 && z.returned==3)
+[a,b,len]=evSegments((0:5)',[true false true true true false],2);
+assert(a==3 && b==5 && len==3)
+cfg=jsondecode(fileread(fullfile(root,'Config','analysis.json')));
+[~,j]=min(cellfun(@(x)getfield(dir(x),'bytes'),inputs));
+x=load(inputs{j},'logout','sMP');
+L=x.logout;P=x.sMP;
+bad=L;bad.sec(2)=bad.sec(1);
+expectError(@()evAnalyze(bad,P,cfg,model),'strictly increasing')
+bad=L;bad.eess_PresBatCur(1)=NaN;
+expectError(@()evAnalyze(bad,P,cfg,model),'nonfinite')
+bad=L;bad.eess_PresBatVolt(end)=[];
+expectError(@()evAnalyze(bad,P,cfg,model),'length')
+bad=rmfield(L,'eess_PresBatVolt');
+expectError(@()evAnalyze(bad,P,cfg,model),'eess_PresBatVolt')
+bad=L;bad.eess_average_Temperature=L.HVB_AvgCellTemp+1;
+r=evAnalyze(bad,P,cfg,model);assert(abs(r.k.aliasError-1)<1e-8)
+bad.eess_average_Temperature=L.HVB_AvgCellTemp;
+r=evAnalyze(rmfield(bad,'HVB_AvgCellTemp'),P,cfg,model);
+assert(r.k.temperature==max(L.HVB_AvgCellTemp))
+clear x bad r L P
+out=tempname;mkdir(out)
+missing=fullfile(out,'missing.mat');
+expectError(@()evBusReport(missing,out),'File not found')
+[file,runs]=evBusReport([inputs(:);{missing}],out);
+cleanup=onCleanup(@()removeTest(file,out));
+assert(numel(runs)==numel(inputs))
+html=fileread(file);
+assert(~contains(html,'"consumption":[]'))
+assert(contains(html,'missing.mat') && contains(html,'Terminal energy waterfall') && ~contains(html,'/*DATA*/'))
+for i=1:numel(inputs)
+    x=load(inputs{i},'logout');L=x.logout;k=runs{i}.k;
+    power=-double(L.eess_PresBatCur(:)).*double(L.eess_PresBatVolt(:));
+    energy=sum(diff(double(L.sec(:))).*(power(1:end-1)+power(2:end)))/7200000;
+    distance=double(L.mec_veh_transpos(end))-double(L.mec_veh_transpos(1));
+    assert(abs(energy-k.net)<1e-7 && abs(distance-k.km*1000)<1e-6)
+    assert(abs(k.draw-k.returned-k.net)<1e-7 && abs(k.climbing-k.descending-k.climb)<1e-7)
+    assert(abs(sum(runs{i}.bins.mode.values(:,3))-energy)<1e-7)
+    assert(k.balancePct<cfg.balanceTolerancePct && k.aliasError<1e-7 && k.dcResidual<cfg.powerResidualKW)
+    fprintf('%s   %.3f km   %.4f kWh   %.5f%% residual\n',runs{i}.file,k.km,k.net,k.balancePct)
+end
+fprintf('Passed integration, event, input, alias and HTML checks for %d runs.\n',numel(inputs))
+end
+
+function expectError(fn,fragment)
+try
+    fn();
+catch err
+    assert(contains(err.message,fragment),'Unexpected failure %s',err.message)
+    return
+end
+error('Expected failure containing %s',fragment)
+end
+
+function removeTest(file,out)
+delete(file)
+rmdir(out)
+end
