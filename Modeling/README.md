@@ -11,6 +11,8 @@ Simulink can recreate `slprj/` and `*.slxc` during normal use. Git ignores these
 
 ## Signal names and units
 
+Mechanical logs use `logout.mec_veh_transVel` in m/s and `logout.mec_veh_transPos` in metres. The run summary converts these to km/h and km. Each `logout.pne_brake_Axle1_BrakingPower` through `logout.pne_brake_Axle4_BrakingPower` is positive dissipated power in kW. The sum equals total service brake force in N times speed in m/s divided by 1000.
+
 In the Signals sheet, list the existing field first and separate plain logout names with commas. Column D can supply one common unit or one unit per name in the same order. The model and Simulation GUI both use evBusLog. Equal units retain equal samples. Motor speeds use RPM and the rotSpeed aliases use rad/s. Gearbox output speed is in rad/s.
 
 Battery current (A) and terminal power (kW) are positive during charge. Total battery heat is in kW for `eess_wasteHeat_power` and W for `eess_BatHW_P_SysLossPwr`. The latter used kW in logs predating the drive DC-link channels. `HVB_PackLoss_W` is for one pack.

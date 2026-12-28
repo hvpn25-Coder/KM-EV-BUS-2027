@@ -432,7 +432,7 @@ fig.Visible='on';
             assert(~isfile(target),'Output already exists. Please run again.')
             save(target,'logout','sMP','-v7.3')
             status.Text=sprintf('Saved %s   |   %.3f km   |   Final SOC %.2f%%',filename, ...
-                logout.mec_veh_transpos(end)/1000,logout.HVB_SOC_Actl(end));
+                logout.mec_veh_transPos(end)/1000,logout.HVB_SOC_Actl(end));
             status.Tooltip=target;
         catch err
             status.Text=['Run failed. ' err.message];

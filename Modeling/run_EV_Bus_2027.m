@@ -16,16 +16,16 @@ for i = 1:numel(names)
     assert(isequal(size(signal),size(t)) && all(isfinite(signal)),'Invalid data for %s',names(i))
     if contains(names(i),'pne_brk_Axle1_left_torque')
         friction = signal;
-    elseif contains(names(i),'pne_brake_Axle1_Brakingpower')
+    elseif contains(names(i),'pne_brake_Axle1_BrakingPower')
         brakeKW = signal;
     elseif contains(names(i),'mec_massVehicle_kg')
         accelerationForce = signal;
     elseif contains(names(i),'Wheel1_TiLossRollRes_info')
         rollingForce = signal;
-    elseif contains(names(i),'mec_veh_transvel')
-        v = signal; % km/h
-    elseif contains(names(i),'mec_veh_transpos')
-        distanceKm = signal;
+    elseif contains(names(i),'mec_veh_transVel')
+        v = signal*3.6; % Convert logged m/s for speed tracking and plots only.
+    elseif contains(names(i),'mec_veh_transPos')
+        distanceKm = signal/1000; % The workbook logs metres.
     elseif contains(names(i),'gbxOut_rotSpeed')
         assert(all(abs(signal-L.hvs_zfCetrax_gbxOut_rotSpeed)<1e-8),'Gearbox speed must be rad/s.')
     end
@@ -128,19 +128,19 @@ regen = max(0,-L.mec_veh_FWheelTraction_info);
 assert(all(abs(regen+friction-P.brake*L.drv_Brkpdl_pos)<1e-5),'Brake blending mismatch.')
 % Match the forward-only velocity clamp used in the dynamics subsystem.
 net = L.mec_veh_FWheelTraction_info-L.mec_veh_FiGradesRes_info-rollingForce-L.mec_veh_FiAirDrag_info-friction;
-expectedForce = max(net,-P.global.mec_massVehicle_kg/P.dt*L.mec_veh_transvel);
+expectedForce = max(net,-P.global.mec_massVehicle_kg/P.dt*L.mec_veh_transVel);
 assert(all(abs(expectedForce-accelerationForce)<1e-5),'Longitudinal force balance mismatch.')
-assert(all(diff(distanceKm)>=0) && all(abs(distanceKm*1000-L.mec_veh_transpos)<1e-6),'Distance conversion mismatch.')
+assert(all(diff(distanceKm)>=0) && all(abs(distanceKm*1000-L.mec_veh_transPos)<1e-6),'Distance conversion mismatch.')
 radiusM = P.global.mec_rWheelDriven*0.001;
-dragN = 0.5*P.rho*P.phys.mec.aero.aeroCDA_m2.*L.mec_veh_transvel.^2;
+dragN = 0.5*P.rho*P.phys.mec.aero.aeroCDA_m2.*L.mec_veh_transVel.^2;
 normalN = P.global.mec_massVehicle_kg*P.g./hypot(1,L.env_road_slope_pct/100);
-rollN = normalN.*P.phys.mec.wheel1.fRollCoeff.*min(1,L.mec_veh_transvel/P.rollV);
+rollN = normalN.*P.phys.mec.wheel1.fRollCoeff.*min(1,L.mec_veh_transVel/P.rollV);
 assert(all(abs(dragN-L.mec_veh_FiAirDrag_info)<1e-6),'Aerodynamic drag mismatch.')
 assert(all(abs(rollN-rollingForce)<1e-6),'Rolling resistance mismatch.')
 ratio = P.global.mec_iDiffAxle;
 ax = P.phys.mec.axle2;
 tin = L.hvs_zfCetrax_gbxOut_torque;
-outRPM = L.mec_veh_transvel*30/(pi*radiusM);
+outRPM = L.mec_veh_transVel*30/(pi*radiusM);
 assert(all(abs(tin-L.mec_axle_TorqueIn_Nm)<1e-6 & abs(outRPM-L.mec_axle_SpeedOut_RPM)<1e-6),'Axle inputs mismatch.')
 rpmAxis = ax.axleLoss_x_speedAxleOut_rpm;
 torqueAxis = ax.axleLoss_y_torqueAxleIn_Nm;
@@ -154,6 +154,12 @@ assert(all(lossKW>=0 & abs(lossKW-(tin.*L.hvs_zfCetrax_gbxOut_rotSpeed-tout.*out
 fprintf('Final drive losses %.3f kWh. Peak %.3f kW. Axle input %.1f to %.1f Nm. Peak %.1f rpm.\n',trapz(t,lossKW)/3600,max(lossKW),min(tin),max(tin),max(outRPM))
 assert(all(abs(v/3.6*ratio/radiusM-L.hvs_zfCetrax_gbxOut_rotSpeed)<1e-6),'Final drive speed mismatch.')
 assert(all(friction>=0 & brakeKW>=0 & abs(brakeKW-friction.*v/3600)<1e-6),'Service brake power mismatch.')
+for k=1:4
+    torque=L.(sprintf('pne_brk_Axle%d_left_torque',k))+L.(sprintf('pne_brk_Axle%d_right_torque',k));
+    power=L.(sprintf('pne_brake_Axle%d_BrakingPower',k));
+    assert(all(power>=0 & abs(power+torque.*L.mec_veh_transVel/(1000*radiusM))<1e-6), ...
+        'Axle %d brake power must be positive dissipation in kW.',k)
+end
 errorRMS = sqrt(mean((v-L.drv_v_des_kmh).^2));
 targetKm = trapz(P.route(:,1),P.route(:,2))/3600;
 fprintf('Scheduled distance %.3f km. The grade follows the scheduled time.\n',targetKm)

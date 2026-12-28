@@ -15,6 +15,15 @@ end
 rawLog=L;
 if ~ismember('HVB_AvgCellTemp',R.fields),rawLog=rmfield(rawLog,'HVB_AvgCellTemp');end
 % Keep historical MAT files readable. All energy calculations use kW.
+% Old logs also stored m/s, m and kW. Only the Excel expressions changed units.
+for field=[{'mec_veh_transVel','mec_veh_transPos'},cellstr(compose('pne_brake_Axle%d_BrakingPower',1:4))]
+    key=field{1};
+    if ~isfield(L,key)
+        old=find(strcmpi(R.fields,key));
+        assert(isscalar(old),'Missing or ambiguous logout.%s',key)
+        L.(key)=L.(R.fields{old});
+    end
+end
 if ~isfield(L,'hvs_zfCetrax_gbxOut_rotSpeed')
     L.hvs_zfCetrax_gbxOut_rotSpeed=L.hvs_zfCetrax_gbxOut_rotspeed;
     R.notes{end+1}='Read the legacy gearbox output speed spelling in rad/s.';
@@ -63,9 +72,9 @@ E=@(p)trapz(t,p)/3600;
 sec=@(mask)trapz(t,double(mask));
 rmsv=@(x)sqrt(trapz(t,x.^2)/(t(end)-t(1)));
 pct=@(v,w)100*v./positive(w);
-S.time=t;S.km=(L.mec_veh_transpos-L.mec_veh_transpos(1))/1000;
+S.time=t;S.km=(L.mec_veh_transPos-L.mec_veh_transPos(1))/1000;
 assert(all(diff(S.km)>=-1e-8),'Reversing or non-monotonic position is unsupported.')
-v=L.mec_veh_transvel;S.speed=v*3.6;S.target=L.drv_v_des_kmh;S.error=S.target-S.speed;
+v=L.mec_veh_transVel;S.speed=v*3.6;S.target=L.drv_v_des_kmh;S.error=S.target-S.speed;
 S.grade=L.env_road_slope_pct;S.ambient=L.env_Temperature;
 S.accel=L.mec_veh_transAcc;S.jerk=gradient(S.accel,t);
 S.pedal=L.drv_Accpdl_pos*100;S.brake=L.drv_Brkpdl_pos*100;
@@ -101,7 +110,7 @@ for j=1:4
     for side={'left','right'}
         S.serviceN=S.serviceN-L.(sprintf('pne_brk_Axle%d_%s_torque',j,side{1}))/radius;
     end
-    S.friction=S.friction+L.(sprintf('pne_brake_Axle%d_Brakingpower',j));
+    S.friction=S.friction+L.(sprintf('pne_brake_Axle%d_BrakingPower',j));
 end
 S.rolling=S.rollN.*v/1000;S.drag=S.airN.*v/1000;S.climb=S.gradeN.*v/1000;
 S.inertia=mass*S.accel;

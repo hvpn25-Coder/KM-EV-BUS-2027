@@ -54,7 +54,16 @@ for i=1:numel(inputs)
     x=load(inputs{i},'logout');L=x.logout;k=runs{i}.k;
     power=-double(L.eess_PresBatCur(:)).*double(L.eess_PresBatVolt(:));
     energy=sum(diff(double(L.sec(:))).*(power(1:end-1)+power(2:end)))/7200000;
-    distance=double(L.mec_veh_transpos(end))-double(L.mec_veh_transpos(1));
+    if isfield(L,'mec_veh_transPos'),pos=L.mec_veh_transPos;else,pos=L.mec_veh_transpos;end
+    distance=double(pos(end))-double(pos(1));
+    if isfield(L,'mec_veh_transVel')
+        assert(abs(max(L.mec_veh_transVel)*3.6-k.peak)<1e-7)
+        brakePower=zeros(size(L.sec));
+        for axle=1:4
+            brakePower=brakePower+L.(sprintf('pne_brake_Axle%d_BrakingPower',axle));
+        end
+        assert(abs(trapz(L.sec,brakePower)/3600-k.friction)<1e-7)
+    end
     assert(abs(energy-k.net)<1e-7 && abs(distance-k.km*1000)<1e-6)
     assert(abs(k.draw-k.returned-k.net)<1e-7 && abs(k.climbing-k.descending-k.climb)<1e-7)
     assert(abs(sum(runs{i}.bins.mode.values(:,3))-energy)<1e-7)
