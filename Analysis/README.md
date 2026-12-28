@@ -2,7 +2,13 @@
 
 In MATLAB, open the Analysis folder and run `EVBusAnalysis`. The app lists the saved MAT files in the sibling Simulation folder. Select files with the Include checkboxes, choose the reference and press **Generate HTML report**. Use **Add MAT files** to browse elsewhere. Choosing the reference also selects it. Refresh rescans Simulation and resets the selection.
 
-**Report sections** controls the optional chapters. Overview, data quality and methods are always visible. **Targets and assumptions** applies to this generation only. Enter numbers and press Enter before generating. Blank targets remain unclassified. The output folder defaults to Analysis/Results. The app opens the result in the default browser unless you clear the checkbox.
+**Report sections** controls the optional chapters. Overview, data quality and methods are always visible. The output folder defaults to Analysis/Results. The app opens the result in the default browser unless you clear the checkbox.
+
+## Engineering targets
+
+In **Targets and assumptions**, choose **Open Excel targets**. Edit the yellow cells E7:E14 on the Targets sheet of Config/EngineeringTargets.xlsx. Keep keys, units and comparison rules intact. Type 60 for 60 percent. Clear a cell to leave the indicator unclassified. Save the workbook, click **Reload targets**, then regenerate the report. Existing HTML files retain their original settings.
+
+Both the GUI and evBusReport read the workbook. GUI edits take priority for the current session until reload. For a script override set e.g. `c.targets.consumption = 105;` or `c.targets.capture = NaN;` to skip a check. The report identifies overrides. Margins use the unrounded values, with negative margins indicating a miss. A value equal to the target meets it.
 
 ## Scripted generation
 
@@ -35,13 +41,14 @@ Omit sections to include all chapters. Available optional IDs are Configuration,
 - **KPI ↓** exports all selected valid simulations with units. Print / PDF prints the current view. Open any collapsed details you need first.
 - The single HTML file works offline with JavaScript enabled. It contains settings, calibration data, route coordinates where available and reduced traces even if a section is hidden. Check disclosure requirements before sharing.
 - Input files need the project's numeric logout structure and matching sMP snapshot. Use trusted MAT files. The reference must be valid. Excluded secondary files appear in Data quality. Missing required channels fail that run. The temperature aliases are interchangeable. Excel supplies optional descriptions and can differ from a historical run.
-- Energy is at the battery terminals. Range assumes repeated duty and the configured SOC window. Zero passengers disables per-passenger reporting. The default 1% energy residual check is a diagnostic screen. No design acceptance targets are assumed. A simulated limit or coincidence alone cannot establish hardware performance or causality. Validate potential savings with matched reruns and measured maps.
+- Energy is at the battery terminals. Range assumes repeated duty and the configured SOC window. Zero passengers disables per-passenger reporting. The default 1% energy residual check is a diagnostic screen. The eight mixed duty targets are provisional assumptions. Validate them for the route and vehicle before sign-off. A simulated limit or coincidence alone cannot establish hardware performance or causality. Validate potential savings with matched reruns and measured maps.
 
 ## Maintenance
 
 Tested with MATLAB R2025a and Edge. No Simulink run, extra MATLAB toolbox, report server or internet connection is needed. The generator reads inputs without modifying them. All numerical work uses the original timestamps. Trace reduction only affects the browser display.
 
-- Config/analysis.json stores defaults. Config/methods.txt and Config/units.json supply the methods appendix and indicator units.
+- Config/analysis.json stores diagnostic settings. Config/EngineeringTargets.xlsx stores target values. Config/methods.txt and Config/units.json supply the methods appendix and indicator units.
 - private/evAnalyze.m calculates physical channels and indicators. evSummary.m splits signed power, evSegments.m finds episodes, evRoute.m checks geographic metadata and evDetail.m builds operating maps, diagnostic windows and sensitivity estimates.
 - Templates contains HTML, CSS and JavaScript embedded at generation time. Regenerate after changing them.
 - Run `runAnalysisTests` on the saved project simulations or `runAnalysisTests(fullfile(folder,cellstr(names)))` on selected completed runs. Tests include the configured physical closure screen and create a temporary report. See Tests/Validation.md for the original checks.
+

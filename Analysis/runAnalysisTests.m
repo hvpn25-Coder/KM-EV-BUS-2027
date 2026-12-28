@@ -17,6 +17,12 @@ assert(z.net==-3 && z.draw==0 && z.returned==3)
 [a,b,len]=evSegments((0:5)',[true false true true true false],2);
 assert(a==3 && b==5 && len==3)
 cfg=jsondecode(fileread(fullfile(root,'Config','analysis.json')));
+targetFile=fullfile(root,'Config','EngineeringTargets.xlsx');
+defaults=evTargets(targetFile);
+assert(numel(fieldnames(defaults))==8)
+override=evTargets(targetFile,struct('capture',NaN,'rmse',0));
+assert(isnan(override.capture)&&override.rmse==0)
+expectError(@()evTargets(targetFile,struct('capture',101)),'percentages')
 [~,j]=min(cellfun(@(x)getfield(dir(x),'bytes'),inputs));
 x=load(inputs{j},'logout','sMP');
 L=x.logout;P=x.sMP;
@@ -42,6 +48,7 @@ cleanup=onCleanup(@()removeTest(file,out));
 assert(numel(runs)==numel(inputs))
 html=fileread(file);
 assert(~contains(html,'"consumption":[]'))
+assert(contains(html,['"targets":' jsonencode(defaults)]))
 assert(contains(html,'missing.mat') && contains(html,'Terminal energy waterfall') && ~contains(html,'/*DATA*/'))
 for i=1:numel(inputs)
     x=load(inputs{i},'logout');L=x.logout;k=runs{i}.k;

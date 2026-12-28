@@ -63,7 +63,7 @@ function link(){
 }
 function bus(){return `<svg class="bus" viewBox="0 0 420 175" aria-label="Electric bus side elevation"><defs><pattern id="dots" width="14" height="14" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r="0.8" fill="#7fa7b6"/></pattern></defs><rect width="420" height="175" fill="url(#dots)" opacity=".45"/><g stroke="#8db9cb" fill="none"><path d="M12 142H408 M30 151v13m353-13v13M30 158H383M30 20v15m353-15v15M30 27H383"/><path d="M30 27l9-3v6zM383 27l-9-3v6z"/></g><g stroke="#cef5fc" stroke-width="1.7" fill="#173f58"><path d="M30 129V54q0-9 9-9h316q14 0 18 14l10 39v31Z"/><path d="M68 45v-9h168l20 9M273 45v-6h54v6"/><path d="M37 55h287v40H37zM332 55h29l12 40h-41z" fill="#0b2538"/><path d="M80 55v40m45-40v40m44-40v40m43-40v40m37-40v40m39-40v40M35 117h343"/><path d="M36 105H327l17 10" stroke="#55dac8" stroke-width="4"/><path d="M154 55h40v72h-40zM329 55h29v72h-29z" fill="#102e42"/><path d="M174 55v72m170-72v72"/></g>${[92,292].map(x=>`<circle cx="${x}" cy="124" r="19" stroke="#def3f5" stroke-width="2" fill="#0b2538"/><circle cx="${x}" cy="124" r="8" stroke="#67cabb" stroke-width="2" fill="none"/>`).join('')}<path fill="#61e1c9" d="M233 109l-9 10h7l-3 8 11-12h-7z"/></svg>
 `}
-const ruleNames={consumption:'Energy · kWh/100 km',rmse:'Tracking · km/h',temperature:'Thermal · °C',capture:'Braking · %',currentUtil:'BMS utilization · %',efficiency:'Traction efficiency · %',jerk:'Jerk RMS · m/s³',shiftsPerKm:'Shifts / km'};
+const ruleNames={consumption:'Energy · kWh/100 km',rmse:'Tracking · km/h',temperature:'Peak average cell temperature · °C',capture:'Braking capture · %',currentUtil:'BMS utilization · %',efficiency:'Battery to wheel · %',jerk:'Jerk RMS · m/s³',shiftsPerKm:'Shifts / km'};
 const tests=()=>[
  ['Terminal energy closure',k.balancePct,C.balanceTolerancePct,'% draw'],
  ['DC link',k.dcResidual,C.powerResidualKW,'kW'],['Motor + inverter',k.driveResidual,C.powerResidualKW,'kW'],['Final drive',k.axleResidual,C.powerResidualKW,'kW'],
@@ -74,7 +74,7 @@ const ranked=()=>categories().filter(x=>x[1]>0).sort((a,b)=>b[1]-a[1]);
 const scenarios=()=>unpack(r.sensitivity,6).sort((a,b)=>b[2]-a[2]);
 const fatal=()=>tests().filter(t=>t[1]!=null&&t[1]>t[2]);
 function overview(){
-const top=ranked()[0]||['Unresolved',0],best=scenarios()[0],bad=fatal(),s=C.targets;
+const top=ranked()[0]||['Unresolved',0],best=scenarios()[0],bad=fatal();
 const partial=bad.length?`<div class="call warn">${bad.length} checks need review. ${bad.map(b=>b[0]).join(' · ')}. Resolve before sign-off.</div>`:'';
 const hero=`<div class="hero">${bus()}<div><div class="over">EV BUS 2027 &nbsp; / &nbsp; Energy & performance review</div><h1>${esc(r.route.name.replace(' to ',' → '))}</h1><p>${esc(r.route.kind)} &nbsp; · &nbsp; ${num(k.km,1)} km &nbsp; · &nbsp; ${num(k.duration/60,1)} min</p><small>${num(P.global.mec_massVehicle_kg/1000,1)} t &nbsp; / &nbsp; ${P.phys.eess.HVBA_n} parallel packs &nbsp; / &nbsp; 2 × ${P.driveKW} kW &nbsp; / &nbsp; ${num(k.ambientMin,1)} to ${num(k.ambientMax,1)} °C</small><div class="file">${esc(r.file)} &nbsp; · &nbsp; ${D.generated}</div></div></div>`;
 const findings=[
@@ -83,12 +83,11 @@ const findings=[
  ['Battery headroom',`Peak utilization reached ${num(k.currentUtil,1)}% of the signed current limit. ${k.electricClip>0?'The CPC electrical budget clipped demand for '+num(k.electricClip,1)+' s.':'No electrical budget clipping was identified at logged requests.'}`],
  ['Braking recovery',`Of ${num(k.braking)} kWh at the wheels, ${num(k.returned)} kWh reached the battery and ${num(k.auxRecovered)} kWh supplied auxiliaries directly. Friction dissipated ${num(k.friction)} kWh.`],
  ['First design check',`${best[2]>0?esc(best[0])+' has the largest screened change at '+num(best[2])+' kWh ('+best[1]+'). Confirm on an identical route with matched SOC.':'No positive opportunity was quantified.'}`]];
-return hero+partial+cards([['Net consumption',k.consumption,'kWh/100 km',num(k.mileage)+' km/kWh'],['Terminal energy',k.net,'kWh',num(k.draw,1)+' drawn · '+num(k.returned,1)+' returned'],['Final charge',k.endSOC,'%',num(k.startSOC,1)+'% at departure'],['Speed error',k.rmse,'km/h','RMS · '+num(k.distanceError,1)+' m distance gap',3]])+
+return hero+partial+targetSummary(k)+cards([['Net consumption',k.consumption,'kWh/100 km',num(k.mileage)+' km/kWh'],['Terminal energy',k.net,'kWh',num(k.draw,1)+' drawn · '+num(k.returned,1)+' returned'],['Final charge',k.endSOC,'%',num(k.startSOC,1)+'% at departure'],['Speed error',k.rmse,'km/h','RMS · '+num(k.distanceError,1)+' m distance gap',3]])+
 `<div class="split">${box('Engineering judgement',`<p class="lead"><b>The largest energy demand came from ${top[0].toLowerCase()} (${num(top[1])} kWh).</b> ${findings[4][1]}</p>${note(findings[1][1])}<a href="#s18">${bad.length?'Review flagged checks':'Review energy closure'} ↗</a>`)}${box('Largest positive energy terms',bars(ranked().slice(0,5))+'<small>Net terminal boundary · signed offsets in the energy ledger</small>')}</div>`+
 box('Trip profile',chart(['speed','target'],['Actual','Target'],'km/h',{dash:true,size:'small'})+chart(['battery'],['Battery discharge (+) / charging (−)'],'kW',{size:'small'})+'<small>Drag across a time series to zoom linked charts. Hover for sample values. Double-click to reset.</small>')+
 cards([['Average speed',k.avg,'km/h',num(k.peak,1)+' km/h peak',1],['Range estimate',k.range,'km',C.socFloor+'–'+C.socCeiling+'% SOC · repeated duty',0],['Braking capture',k.capture,'%',num(k.returned)+' kWh to battery',1],['Drive losses',k.losses,'kWh','Motors, inverters and axle']])+
-grid(box('Five review points',findings.map(([a,b],i)=>`<div class="action"><b>0${i+1} &nbsp; ${a}</b><p>${b}</p></div>`).join('')),box('Target review',table(['Measure','Actual','Criterion','Result'],Object.entries(ruleNames).map(([key,name])=>{let min=['capture','efficiency'].includes(key),v=s[key];return [name,k[key],v==null?'—':(min?'≥ ':'≤ ')+v,v==null?'Unclassified':k[key]==null?'Unavailable':(min?k[key]>=v:k[key]<=v)?'Met':'Review']}))+
-note('Targets are project inputs. Blank criteria stay unclassified. Quality checks are separate from design acceptance.')+
+grid(box('Five review points',findings.map(([a,b],i)=>`<div class="action"><b>0${i+1} &nbsp; ${a}</b><p>${b}</p></div>`).join('')),box('Engineering targets',targetPanel(k)+
 metrics([['maxDraw','Peak discharge','A'],['temperature','Peak temperature','°C'],['maxDrive','Peak traction','kW'],['maxRecovery','Peak regeneration','kW'],['shifts','Gear shifts','count'],['heat','Battery heat','kWh'],['aux','Auxiliary load','kWh']])))}
 function config(){
 let b=P.phys.eess;return cards([['Mass',P.global.mec_massVehicle_kg,'kg','As simulated',0],['Usable charge',k.ah,'Ah',b.HVBA_n+' packs · '+b.bat_soh+'% SOH',0],['Motor rating',2*P.driveKW,'kW','Combined mechanical cap',0],['Final drive',P.global.mec_iDiffAxle,': 1','Ratio',3]])+
@@ -205,7 +204,7 @@ function differences(u,v){
 function comparison(){
  if(R.length===1)return note('One file selected. Add a second file to compare configurations.');
  const keys=['consumption','net','km','avg','ascentPerKm','startSOC','endSOC','rmse','shifts','capture','currentUtil','temperature','motor','inverter','axle','aux','heat','rolling','drag','friction','climb'];
- return box('Across the selected simulations',table(['Run','Duty','km','kWh/100 km','Δ vs ref. %','m rise/km','Aux kWh/100 km','Capture %','RMS km/h'],R.map((a,i)=>[i+1,a.route.name,a.k.km,a.k.consumption,base.k.consumption?100*(a.k.consumption-base.k.consumption)/Math.abs(base.k.consumption):null,a.k.ascentPerKm,a.k.auxOpen,a.k.capture,a.k.rmse])))+
+ return box('Engineering targets by run',table(['Measure','Target',...R.map((_,i)=>'Run '+(i+1))],targetRows(k).map((v,i)=>[v[0],v[2],...R.map(o=>targetRows(o.k)[i][4])]),'targetGrid'))+box('Across the selected simulations',table(['Run','Duty','km','kWh/100 km','Δ vs ref. %','m rise/km','Aux kWh/100 km','Capture %','RMS km/h'],R.map((a,i)=>[i+1,a.route.name,a.k.km,a.k.consumption,base.k.consumption?100*(a.k.consumption-base.k.consumption)/Math.abs(base.k.consumption):null,a.k.ascentPerKm,a.k.auxOpen,a.k.capture,a.k.rmse])))+
  note('Run 1 is the selected reference. Route, configuration and initial state can all change consumption. The comparison reports associations. Δ is candidate minus reference.')+
  R.slice(1).map((o,j)=>{
  let diff=differences(base.parameters,o.parameters),title='Run '+(j+2)+' · '+esc(o.route.name);
@@ -240,6 +239,7 @@ function render(){
  T.auxCurrent=T.aux.map((v,i)=>v*1000/T.voltage[i]);
  $('#report').innerHTML=section(0,overview())+section(1,config())+section(2,route())+section(3,economy())+section(4,ledger())+components()+section(14,diagnostics())+section(15,sensitivity())+section(16,comparison())+section(17,actions())+section(18,quality())+section(19,methods());
  if($('#bins')){let b=$('#bins');b.onchange=()=>$('#distribution').innerHTML=binTable(Object.values(r.bins)[+b.value]);b.onchange()}
+ document.querySelectorAll('.targetGrid td').forEach(td=>td.dataset.status=td.textContent);
  paintMap(1,[3,4,6,7]);paintMap(2,[5,8]);paintMap(3,[0,1]);paintMap(4,[2]);
  document.querySelectorAll('[data-ev]').forEach(b=>b.onclick=()=>episode(+b.dataset.ev));episode(0);link();mark()
 }
@@ -263,5 +263,26 @@ function waterfall(items){
  const y=9+28*j,end=j===steps.length-1;
  return '<text x="0" y="'+(y+13)+'">'+name+'</text><rect rx="2" x="'+Math.min(x(a),x(b))+'" y="'+y+'" width="'+Math.max(1,Math.abs(x(a)-x(b)))+'" height="16" fill="'+(end?'#18394f':v<0?'#cb7028':'#07867c')+'"/><text text-anchor="end" x="837" y="'+(y+13)+'">'+num(v,3)+'</text>'+(end?'':'<path d="M'+x(b)+' '+(y+16)+'v12" stroke="#657e8a" stroke-dasharray="3 2"/>')
  }).join('')+'</g></svg></div>'+note('Teal adds demand. Orange offsets demand. The final bar includes the signed balance residual. Values are in kWh.');
+}
+
+
+function targetRows(actual){
+ return Object.entries(ruleNames).map(([key,name])=>{
+  const minimum=['capture','efficiency'].includes(key),t=C.targets[key],v=actual[key];
+  const gap=t==null||v==null?null:(minimum?v-t:t-v);
+  const status=t==null?'Unclassified':v==null?'Unavailable':gap>=0?'Met':'Review';
+  return [name,v==null?'—':num(v,3),t==null?'—':(minimum?'≥ ':'≤ ')+t,gap==null?'—':Math.abs(gap)<.0005&&gap!==0?(gap<0?'−':'＋')+'<0.0005':num(gap,3),status];
+ });
+}
+function targetSummary(actual){
+ const rows=targetRows(actual),miss=rows.filter(x=>x[4]==='Review'),met=rows.filter(x=>x[4]==='Met').length;
+ const open=rows.length-miss.length-met;
+ return '<div class="call '+(miss.length?'warn':'')+'"><a href="#targetPanel"><b>Engineering targets</b></a> &nbsp; '+met+' met · '+miss.length+' for review'+(open?' · '+open+' unassessed':'')+(miss.length?' &nbsp; '+miss.map(x=>x[0].split(' · ')[0]).join(', '):'')+'</div>';
+}
+function targetPanel(actual){
+ const overrides=C.targetOverrides.map(key=>ruleNames[key].split(' · ')[0]);
+ return '<div id="targetPanel">'+table(['Measure','Actual','Target','Margin','Status'],targetRows(actual),'targetGrid')+'</div>'+
+ note('A negative margin indicates a missed target. Percentage margins are in percentage points. The same provisional targets apply across routes. Check grade, stops, load and weather before attributing a miss to the vehicle.')+
+ note('Source: EngineeringTargets.xlsx, Targets sheet.'+(overrides.length?' Temporary overrides for '+overrides.join(', ')+'.':'')+' Blank targets remain unclassified.');
 }
 

@@ -14,7 +14,6 @@
   "passengers": 0,
   "reductionsPct": [5,10],
   "auxCutsKW": [1,2],
-  "lossCutPct": 10,
-  "targets": {"consumption":null,"rmse":null,"temperature":null,"capture":null,"currentUtil":null,"efficiency":null,"jerk":null,"shiftsPerKm":null}
+  "lossCutPct": 10
 }
 

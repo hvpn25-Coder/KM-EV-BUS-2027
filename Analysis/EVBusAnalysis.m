@@ -3,6 +3,8 @@ function EVBusAnalysis
 root=fileparts(mfilename('fullpath'));
 simDir=fullfile(fileparts(root),'Simulation');
 c=jsondecode(fileread(fullfile(root,'Config','analysis.json')));
+targetFile=fullfile(root,'Config','EngineeringTargets.xlsx');
+c.targets=evTargets(targetFile);
 paths={};output=fullfile(root,'Results');
 fig=uifigure('Name','EV Bus 2027 | Engineering analysis','Visible','off','Position',[95 70 1110 720]);
 grid=uigridlayout(fig,[6 1],'RowHeight',{36,32,'1x',30,32,40},'Padding',[16 12 16 14]);
@@ -20,7 +22,7 @@ uilabel(cg,'Text','Select one or more completed simulations. The reference is in
 list=uitable(cg,'Tag','RunList','ColumnName',{'Include','MAT file','Size (MB)','Location'}, ...
     'ColumnEditable',[true false false false],'ColumnFormat',{'logical','char','numeric','char'}, ...
     'ColumnWidth',{75,'3x',95,'2x'},'RowName',{},'CellEditCallback',@changed);
-uilabel(cg,'Text','Parameter values come from each saved sMP. Excel supplies descriptions only.');
+uilabel(cg,'Text','Vehicle settings come from saved sMP. Engineering targets come from Excel.');
 sections=uitab(tabs,'Title','Report sections');
 sg=uigridlayout(sections,[6 3],'RowHeight',repmat({'1x'},1,6));
 ids={'Configuration','Route','Consumption','Energy','Battery','BMS','Drive','Gears','Dynamics','Driver','Performance','Braking','Auxiliary','Diagnostics','Sensitivity','Comparison','Actions'};
@@ -29,19 +31,22 @@ checks=gobjects(size(ids));
 for j=1:numel(ids),checks(j)=uicheckbox(sg,'Text',labels{j},'Value',true);end
 uilabel(sg,'Text','Overview, quality and methods always included.','WordWrap','on');
 opts=uitab(tabs,'Title','Targets and assumptions');
-og=uigridlayout(opts,[2 1],'RowHeight',{40,'1x'});
-uilabel(og,'Text','Blank project targets remain unclassified. Edit a value and press Enter. These settings apply to this report only. Persistent defaults are in Config/analysis.json.','WordWrap','on');
+og=uigridlayout(opts,[2 1],'RowHeight',{54,'1x'});
+bar=uigridlayout(og,[1 3],'ColumnWidth',{'1x',145,145},'Padding',[0 4 0 4]);
+uilabel(bar,'Text','Mixed duty assumptions. Save Excel edits and reload to replace temporary target edits. GUI values apply to this report only. Leave a target blank to skip it.','WordWrap','on');
+uibutton(bar,'Text','Open Excel targets','ButtonPushedFcn',@(~,~)winopen(targetFile));
+uibutton(bar,'Text','Reload targets','Tag','ReloadTargets','ButtonPushedFcn',@reloadTargets);
 targetNames={'consumption','rmse','temperature','capture','currentUtil','efficiency','jerk','shiftsPerKm'};
 descriptions={'Maximum terminal consumption (kWh/100 km)','Maximum speed RMS error (km/h)','Maximum pack temperature (°C)','Minimum braking capture (%)','Maximum BMS utilization (%)','Minimum traction efficiency (%)','Maximum RMS jerk (m/s³)','Maximum shifts/km'};
 extra={'socFloor','socCeiling','passengers','speedTolerance','nearLimit','balanceTolerancePct','segmentKm','eventWindowSeconds','minEventSeconds','gearHuntSeconds','lowEfficiencyPct','lossPercentile'};
 tdata=cell(numel(targetNames)+numel(extra),3);
 for j=1:numel(targetNames)
-    key=targetNames{j};tdata(j,:)={'Target',descriptions{j},num2str(c.targets.(key))};
+    key=targetNames{j};tdata(j,:)={'Target',descriptions{j},targetText(c.targets.(key))};
 end
 for j=1:numel(extra)
     tdata(numel(targetNames)+j,:)={'Setting',extra{j},num2str(c.(extra{j}))};
 end
-values=uitable(og,'Data',tdata,'ColumnName',{'Type','Metric','Value'},'ColumnWidth',{110,'1x',160}, ...
+values=uitable(og,'Tag','TargetTable','Data',tdata,'ColumnName',{'Type','Metric','Value'},'ColumnWidth',{110,'1x',160}, ...
     'ColumnEditable',[false false true],'RowName',{});
 folderRow=uigridlayout(grid,[1 2],'ColumnWidth',{130,'1x'},'Padding',[0 0 0 0]);
 uibutton(folderRow,'Text','Output folder','ButtonPushedFcn',@pickFolder);
@@ -53,6 +58,20 @@ uibutton(bottom,'Text','Generate HTML report','Tag','Generate','FontWeight','bol
 discover()
 fig.Visible='on';
 
+    function s=targetText(v)
+        s='';if ~isnan(v),s=num2str(v,15);end
+    end
+    function reloadTargets(~,~)
+        try
+            c.targets=evTargets(targetFile);
+            for ix=1:numel(targetNames)
+                values.Data{ix,3}=targetText(c.targets.(targetNames{ix}));
+            end
+            status.Text='Reloaded targets from EngineeringTargets.xlsx.';
+        catch err
+            uialert(fig,err.message,'Cannot reload targets')
+        end
+    end
     function discover(~,~)
         f=dir(fullfile(simDir,'*.mat'));
         paths={};
@@ -99,11 +118,14 @@ fig.Visible='on';
             assert(~isempty(selected),'Select at least one result.')
             selected=[baseline.Value;setdiff(selected(:),baseline.Value,'stable')];
             cfg=c;
+            cfg.targets=struct();
             for i=1:size(tdata,1)
                 value=strtrim(string(values.Data{i,3}));x=str2double(value);
                 if i<=numel(targetNames)
                     assert(value=="" || (isreal(x)&&isfinite(x)),'Invalid target in row %d.',i)
-                    cfg.targets.(targetNames{i})=x;
+                    if ~isequaln(x,str2double(targetText(c.targets.(targetNames{i}))))
+                        cfg.targets.(targetNames{i})=x;
+                    end
                 else
                     assert(isreal(x)&&isfinite(x)&&x>=0,'Invalid setting in row %d.',i)
                     cfg.(extra{i-numel(targetNames)})=x;

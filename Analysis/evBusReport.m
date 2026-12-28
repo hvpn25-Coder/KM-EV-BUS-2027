@@ -4,10 +4,8 @@ root=fileparts(mfilename('fullpath')); modelDir=fullfile(fileparts(root),'Modeli
 if nargin<2||isempty(outDir),outDir=fullfile(root,'Results');end
 if nargin<3||isempty(c),c=jsondecode(fileread(fullfile(root,'Config','analysis.json')));end
 if nargin<4,sections={};end
-% jsondecode converts null fields to empty arrays. Restore JSON null on export.
-for field=fieldnames(c.targets)'
-    if isempty(c.targets.(field{1})),c.targets.(field{1})=NaN;end
-end
+if ~isfield(c,'targets'),c.targets=struct();end
+[c.targets,c.targetOverrides]=evTargets(fullfile(root,'Config','EngineeringTargets.xlsx'),c.targets);
 inputs=cellstr(string(inputs));
 assert(~isempty(inputs),'Select at least one simulation.')
 assert(c.socFloor>=0&&c.socCeiling<=100&&c.socFloor<c.socCeiling && c.segmentKm>0 && c.nearLimit>0 && c.nearLimit<=1 && c.lossPercentile>0 && c.lossPercentile<=100 && c.eventWindowSeconds>0,'Check SOC, interval and diagnostic settings.')
