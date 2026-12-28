@@ -53,6 +53,24 @@ logout.hvs_EMD2_MotorLoss_W = a(:,12);
 logout.hvs_EMD2_InverterLoss_W = a(:,14);
 logout.hvs_EMD1_DC_kW = a(:,13);
 logout.hvs_EMD2_DC_kW = a(:,13);
+% The two installed motors share voltage, speed, torque and DC power equally.
+logout.hvs_zfCetrax_drive_emot_voltage = a(:,17);
+logout.hvs_zfCetrax_gbx_PwrLoss_info = a(:,18);
+logout.hvs_EMD2_ACT_Motorspeed = a(:,4);
+for k = 1:2
+    logout.(sprintf('hvs_EMD%d_ACT_DcLinkPower',k)) = a(:,15);
+    logout.(sprintf('hvs_zfCetrax_pe%d_curDC',k)) = a(:,16);
+    logout.(sprintf('hvs_zfCetrax_em%d_pwrLoss',k)) = a(:,12)/1000;
+    % Keep separate motor aliases even when Excel repeats em1_trq.
+    logout.(sprintf('hvs_zfCetrax_em%d_trq',k)) = logout.(sprintf('hvs_EMD%d_ACT_Torque_Nm',k));
+end
+% Reserved channels for motors absent from this two-motor vehicle.
+inactive = zeros(size(logout.sec));
+for k = 3:4
+    logout.(sprintf('hvs_EMD%d_ACT_DcLinkPower',k)) = inactive;
+    logout.(sprintf('hvs_EMD%d_ACT_Torque_Nm',k)) = inactive;
+    logout.(sprintf('hvs_EMD%d_ACT_Motorspeed',k)) = inactive;
+end
 a = channel('evPneumaticBrake');
 % Signed wheel torques (Nm) and positive dissipation per axle (kW).
 for k = 1:4
@@ -76,15 +94,16 @@ for k = 1:4
     logout.(sprintf('mec_brk_Wheel%d_TiLossRollRes_info',k)) = a(:,6+k); % Nm
 end
 
-% Copy the same samples under every equivalent name listed in Excel.
-[~,aliases] = evBusSignals();
+% Convert to each alias unit without changing the base signal.
+[~,aliases,scales] = evBusSignals();
 for j = 1:size(aliases,1)
     source = aliases{j,1};
     alias = aliases{j,2};
     assert(isfield(logout,source),'Missing signal logout.%s for alias %s.',source,alias)
-    assert(~isfield(logout,alias) || isequaln(logout.(source),logout.(alias)), ...
+    samples = logout.(source)*scales(j);
+    assert(~isfield(logout,alias) || isequaln(samples,logout.(alias)), ...
         'Conflicting signal alias logout.%s.',alias)
-    logout.(alias) = logout.(source);
+    logout.(alias) = samples;
 end
 
     function values = channel(name)

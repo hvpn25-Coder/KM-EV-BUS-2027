@@ -4,9 +4,9 @@ sim('EV_Bus_2027');
 reviewBusRun(logout,sMP);
 
 function reviewBusRun(L,P)
-[names,aliases] = evBusSignals();
+[names,aliases,scales] = evBusSignals();
 for j = 1:size(aliases,1)
-    assert(isequal(L.(aliases{j,1}),L.(aliases{j,2})),'Signal aliases differ for %s.',aliases{j,1})
+    assert(isequal(L.(aliases{j,1})*scales(j),L.(aliases{j,2})),'Signal aliases differ for %s.',aliases{j,1})
 end
 t = L.sec;
 expected = floor(P.route(end,1)/P.logDt + 1e-8) + 1;
@@ -26,10 +26,20 @@ for i = 1:numel(names)
         v = signal; % km/h
     elseif contains(names(i),'mec_veh_transpos')
         distanceKm = signal;
+    elseif contains(names(i),'gbxOut_rotspeed')
+        assert(all(abs(signal-L.hvs_zfCetrax_gbxOut_rotspeed)<1e-8),'Gearbox speed must be rad/s.')
     end
 end
 I = L.eess_PresBatCur;
 battery = P.phys.eess;
+assert(all(abs(L.eess_BatHW_P_SysLossPwr-battery.HVBA_n*L.HVB_PackLoss_W)<1e-6),'Battery heat must be watts.')
+assert(all(abs(L.hvs_zfCetrax_drive_emot_voltage-L.eess_PresBatVolt)<1e-6),'Drive voltage mismatch.')
+assert(all(L.hvs_zfCetrax_gbx_PwrLoss_info==0),'Ideal gearbox must be lossless.')
+for k=3:4
+    for channel={'DcLinkPower','Torque_Nm','Motorspeed'}
+        assert(all(L.(sprintf('hvs_EMD%d_ACT_%s',k,channel{1}))==0),'Inactive motor channel is nonzero.')
+    end
+end
 assert(all(abs(L.HVB_Pwr_Cval-I.*L.eess_PresBatVolt/1000)<1e-8),'Terminal power mismatch.')
 assert(all(L.eess_wasteHeat_power>=0 & abs(L.eess_wasteHeat_power- ...
     battery.HVBA_n*L.HVB_PackLoss_W/1000)<1e-8),'Total battery heat mismatch.')
@@ -74,6 +84,12 @@ for k = 1:2
     assert(all(torque>=lowerNm-1e-6 & torque<=upper+1e-6),'Motor %d exceeds torque limits.',k)
     assert(all(abs(upper-maxNm)<1e-6 & abs(lowerNm-minNm)<1e-6),'Motor %d limit curve mismatch.',k)
     power = L.(sprintf('hvs_EMD%d_DC_kW',k));
+    watts = L.(sprintf('hvs_EMD%d_ACT_DcLinkPower',k));
+    amps = L.(sprintf('hvs_zfCetrax_pe%d_curDC',k));
+    radSec = L.(sprintf('hvs_zfCetrax_em%d_rotSpeed',k));
+    assert(all(abs(watts-power*1000)<1e-6 & abs(watts-amps.*L.eess_PresBatVolt)<1e-6),'Drive DC power mismatch.')
+    assert(all(abs(radSec-omega)<1e-8),'Drive angular speed mismatch.')
+    assert(all(abs(L.(sprintf('hvs_zfCetrax_em%d_pwrLoss',k))*1000-L.(sprintf('hvs_EMD%d_MotorLoss_W',k)))<1e-6),'Motor loss units mismatch.')
     volts = min(max(L.eess_PresBatVolt,d.emot_vltTab_3rdD(1)),d.emot_vltTab_3rdD(end));
     expected = torque.*omega;
     for unit = {'Motor','Inverter'}

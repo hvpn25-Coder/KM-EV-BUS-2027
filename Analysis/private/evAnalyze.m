@@ -154,7 +154,16 @@ K.controlError=max(abs(S.torque-max(S.lower,min(S.request,S.upper))));
 K.gearError=nnz(~ismember(S.gear,1:numel(P.ctrl.cpc.dep.iT)));
 K.badSOC=nnz(S.soc<0|S.soc>100);K.badVoltage=nnz(S.voltage<=0);
 K.aliasError=0;
-checks={'HVB_Pwr_Cval',-S.battery;'eess_average_Temperature',S.temp;'eess_wasteHeat_power',S.heat;'eess_BatHW_P_SysLossPwr',S.heat};
+% The drive DC-link logging revision changed SysLossPwr from kW to W.
+heatAlias=S.heat;
+if isfield(L,'hvs_EMD1_ACT_DcLinkPower')
+    heatAlias=1000*S.heat;
+elseif isfield(L,'eess_BatHW_P_SysLossPwr')
+    R.notes{end+1}='Legacy log. Battery SysLossPwr is in kW in this run.';
+end
+checks={'HVB_Pwr_Cval',-S.battery;'eess_BatHW_P_SysPwr',-S.battery; ...
+    'HVB_Curr_Cval',S.current;'eess_average_Temperature',S.temp; ...
+    'eess_wasteHeat_power',S.heat;'eess_BatHW_P_SysLossPwr',heatAlias};
 for j=1:size(checks,1)
     if isfield(L,checks{j,1}),K.aliasError=max(K.aliasError,max(abs(L.(checks{j,1})-checks{j,2})));end
 end
