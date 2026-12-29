@@ -60,9 +60,15 @@ for i=1:numel(inputs)
         assert(abs(max(L.mec_veh_transVel)*3.6-k.peak)<1e-7)
         brakePower=zeros(size(L.sec));
         for axle=1:4
-            brakePower=brakePower+L.(sprintf('pne_brake_Axle%d_BrakingPower',axle));
+            key=sprintf('pne_brk_Axle%d_BrakingPower',axle);
+            if ~isfield(L,key),key=sprintf('pne_brake_Axle%d_BrakingPower',axle);end
+            brakePower=brakePower+L.(key);
         end
         assert(abs(trapz(L.sec,brakePower)/3600-k.friction)<1e-7)
+        if isfield(L,'mec_veh_FiGradeRes_info')
+            gradeWork=trapz(L.sec,L.mec_veh_FiGradeRes_info.*L.mec_veh_transVel)/3.6e6;
+            assert(abs(gradeWork-k.climb)<1e-7)
+        end
     end
     assert(abs(energy-k.net)<1e-7 && abs(distance-k.km*1000)<1e-6)
     assert(abs(k.draw-k.returned-k.net)<1e-7 && abs(k.climbing-k.descending-k.climb)<1e-7)

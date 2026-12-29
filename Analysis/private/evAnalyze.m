@@ -16,10 +16,11 @@ rawLog=L;
 if ~ismember('HVB_AvgCellTemp',R.fields),rawLog=rmfield(rawLog,'HVB_AvgCellTemp');end
 % Keep historical MAT files readable. All energy calculations use kW.
 % Old logs also stored m/s, m and kW. Only the Excel expressions changed units.
-for field=[{'mec_veh_transVel','mec_veh_transPos'},cellstr(compose('pne_brake_Axle%d_BrakingPower',1:4))]
+for field=[{'mec_veh_transVel','mec_veh_transPos','mec_veh_FiGradeRes_info'},cellstr(compose('pne_brk_Axle%d_BrakingPower',1:4))]
     key=field{1};
     if ~isfield(L,key)
-        old=find(strcmpi(R.fields,key));
+        legacy=strrep(strrep(key,'pne_brk_Axle','pne_brake_Axle'),'FiGradeRes','FiGradesRes');
+        old=find(strcmpi(R.fields,legacy));
         assert(isscalar(old),'Missing or ambiguous logout.%s',key)
         L.(key)=L.(R.fields{old});
     end
@@ -103,14 +104,14 @@ S.gearOmega=L.hvs_zfCetrax_gbxOut_rotSpeed;
 S.gearLoss=L.hvs_zfCetrax_gbx_pwrLoss_info;
 S.gearPower=S.gearbox.*S.gearOmega/1000;
 S.wheelN=L.mec_veh_FWheelTraction_info;S.wheel=S.wheelN.*v/1000;
-S.airN=L.mec_veh_FiAirDrag_info;S.gradeN=L.mec_veh_FiGradesRes_info;
+S.airN=L.mec_veh_FiAirDrag_info;S.gradeN=L.mec_veh_FiGradeRes_info;
 S.rollN=zeros(n,1);S.serviceN=S.rollN;S.friction=S.rollN;
 for j=1:4
     S.rollN=S.rollN+L.(sprintf('mec_brk_Wheel%d_TiLossRollRes_info',j))/radius;
     for side={'left','right'}
         S.serviceN=S.serviceN-L.(sprintf('pne_brk_Axle%d_%s_torque',j,side{1}))/radius;
     end
-    S.friction=S.friction+L.(sprintf('pne_brake_Axle%d_BrakingPower',j));
+    S.friction=S.friction+L.(sprintf('pne_brk_Axle%d_BrakingPower',j));
 end
 S.rolling=S.rollN.*v/1000;S.drag=S.airN.*v/1000;S.climb=S.gradeN.*v/1000;
 S.inertia=mass*S.accel;

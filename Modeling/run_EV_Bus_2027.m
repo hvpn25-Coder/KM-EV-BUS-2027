@@ -16,7 +16,7 @@ for i = 1:numel(names)
     assert(isequal(size(signal),size(t)) && all(isfinite(signal)),'Invalid data for %s',names(i))
     if contains(names(i),'pne_brk_Axle1_left_torque')
         friction = signal;
-    elseif contains(names(i),'pne_brake_Axle1_BrakingPower')
+    elseif contains(names(i),'pne_brk_Axle1_BrakingPower')
         brakeKW = signal;
     elseif contains(names(i),'mec_massVehicle_kg')
         accelerationForce = signal;
@@ -127,7 +127,7 @@ fprintf('Gearbox loss %.4f kWh. Peak %.3f kW.\n',trapz(t,gbKW)/3600,max(gbKW))
 regen = max(0,-L.mec_veh_FWheelTraction_info);
 assert(all(abs(regen+friction-P.brake*L.drv_Brkpdl_pos)<1e-5),'Brake blending mismatch.')
 % Match the forward-only velocity clamp used in the dynamics subsystem.
-net = L.mec_veh_FWheelTraction_info-L.mec_veh_FiGradesRes_info-rollingForce-L.mec_veh_FiAirDrag_info-friction;
+net = L.mec_veh_FWheelTraction_info-L.mec_veh_FiGradeRes_info-rollingForce-L.mec_veh_FiAirDrag_info-friction;
 expectedForce = max(net,-P.global.mec_massVehicle_kg/P.dt*L.mec_veh_transVel);
 assert(all(abs(expectedForce-accelerationForce)<1e-5),'Longitudinal force balance mismatch.')
 assert(all(diff(distanceKm)>=0) && all(abs(distanceKm*1000-L.mec_veh_transPos)<1e-6),'Distance conversion mismatch.')
@@ -156,7 +156,7 @@ assert(all(abs(v/3.6*ratio/radiusM-L.hvs_zfCetrax_gbxOut_rotSpeed)<1e-6),'Final 
 assert(all(friction>=0 & brakeKW>=0 & abs(brakeKW-friction.*v/3600)<1e-6),'Service brake power mismatch.')
 for k=1:4
     torque=L.(sprintf('pne_brk_Axle%d_left_torque',k))+L.(sprintf('pne_brk_Axle%d_right_torque',k));
-    power=L.(sprintf('pne_brake_Axle%d_BrakingPower',k));
+    power=L.(sprintf('pne_brk_Axle%d_BrakingPower',k));
     assert(all(power>=0 & abs(power+torque.*L.mec_veh_transVel/(1000*radiusM))<1e-6), ...
         'Axle %d brake power must be positive dissipation in kW.',k)
 end

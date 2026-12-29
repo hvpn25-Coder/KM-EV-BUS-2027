@@ -78,7 +78,7 @@ a = channel('evPneumaticBrake');
 for k = 1:4
     logout.(sprintf('pne_brk_Axle%d_left_torque',k)) = a(:,k);
     logout.(sprintf('pne_brk_Axle%d_right_torque',k)) = a(:,k+4);
-    logout.(sprintf('pne_brake_Axle%d_BrakingPower',k)) = a(:,k+8);
+    logout.(sprintf('pne_brk_Axle%d_BrakingPower',k)) = a(:,k+8);
 end
 a = channel('evVehicleDynamics');
 logout.mec_axle_TorqueIn_Nm = a(:,11);
@@ -87,7 +87,7 @@ logout.mec_axle_TorqueLoss_Nm = a(:,13);
 logout.mec_axle_TorqueOut_Nm = a(:,14);
 logout.mec_axle_PowerLoss_kW = a(:,15);
 logout.mec_veh_FWheelTraction_info = a(:,1);
-logout.mec_veh_FiGradesRes_info = a(:,2);
+logout.mec_veh_FiGradeRes_info = a(:,2);
 logout.mec_veh_FiAirDrag_info = a(:,3);
 logout.mec_veh_transAcc = a(:,4); % m/s^2
 logout.mec_veh_transVel = a(:,5); % m/s
