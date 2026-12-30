@@ -3,9 +3,10 @@ function sMP = evBusInit(data,routeName)
 modelDir = fileparts(mfilename('fullpath'));
 if nargin==0 || isempty(data)
     file = fullfile(modelDir,'EV_Bus_2027_Model_Info.xlsx');
-    fields = readcell(file,'Sheet','sMP Parameters','Range','C6:D500');
-    other = readcell(file,'Sheet','Other Parameters','Range','C6:D500');
+    fields = readcell(file,'Sheet','sMP Parameters','Range','C6:E500');
+    other = readcell(file,'Sheet','Other Parameters','Range','C6:E500');
     data = [fields; other];
+    evBusParameterUnits(data)
 end
 keys = {'sMP.global.mec_massVehicle_kg','sMP.global.mec_rWheelDriven*0.001','sMP.phys.mec.wheel1.fRollCoeff','sMP.phys.mec.aero.aeroCDA_m2','rho','g','rollV','kp','ki','iMax','brake','sMP.global.mec_iDiffAxle','shift1','shift2','loadOn','loadOff','loadTau','shiftHys','shiftRPM','driveKW','regenKW','sMP.phys.eess.HVBA_n','sMP.phys.eess.bat_soh','sMP.ctrl.bms.BMS_EOL_LimCellCpAh','sMP.phys.eess.SOC_init','sMP.phys.eess.Temp_init','heatCap','cool','auxKW','brcPwrLim','dt','logDt'};
 sMP = struct;

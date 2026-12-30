@@ -9,6 +9,12 @@ Set MATLAB’s current folder to `Modeling` and run `run_EV_Bus_2027`. The scrip
 
 Simulink can recreate `slprj/` and `*.slxc` during normal use. Git ignores these cache files.
 
+## Rolling resistance
+
+Use the dimensionless coefficient `sMP.phys.mec.wheel1.fRollCoeff` in the Mechanical tab. At speed v in m/s the total rolling force is `Crr × mass × g × cos(atan(gradePercent/100)) × min(1, v/rollV)`. The speed ramp avoids a finite opposing force at rest. The four logged wheel torques already share the total load. Sum them and divide once by wheel radius in metres to recover force in N.
+
+The analysis integrates force times vehicle speed over seconds and divides by 3,600,000 to obtain wheel energy in kWh. The model run also integrates force over distance as a cross-check. The two estimates can differ slightly at finite logging intervals.
+
 ## Brake resistor
 
 Set `brcPwrLim` in kW on Other Parameters or in the Brake resistor tab. Zero disables the resistor. The controller adds this rating to the available electrical braking power while retaining the motor limits. Generated DC power supplies auxiliaries first and charges the battery up to the BMS limit. The resistor absorbs the surplus up to its rating. Pneumatic brakes cover unmet wheel braking demand.

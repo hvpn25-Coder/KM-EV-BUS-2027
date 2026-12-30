@@ -112,6 +112,7 @@ for k = 1:2
 end
 dumpKW=L.hvs_BRC_ACT_PowerCh1_kW;
 acceptedKW=(L.HVB_MaxChrgCurr+L.hvs_dcLink_aux_current).*L.eess_PresBatVolt/1000;
+assert(all(abs(L.ENM_RecupPwrLim_Cval-acceptedKW-P.brcPwrLim)<1e-6),'CPC recuperation ceiling mismatch.')
 assert(all(abs(dumpKW-min(P.brcPwrLim,max(0,-dc-acceptedKW)))<1e-6),'Brake resistor allocation mismatch.')
 assert(all(abs(dc+dumpKW+(I+L.hvs_dcLink_aux_current).*L.eess_PresBatVolt/1000)<1e-6),'DC link power imbalance.')
 fprintf('Brake resistor %.4f kWh. Peak %.3f kW.\n',trapz(t,dumpKW)/3600,max(dumpKW))
@@ -143,6 +144,10 @@ normalN = P.global.mec_massVehicle_kg*P.g./hypot(1,L.env_road_slope_pct/100);
 rollN = normalN.*P.phys.mec.wheel1.fRollCoeff.*min(1,L.mec_veh_transVel/P.rollV);
 assert(all(abs(dragN-L.mec_veh_FiAirDrag_info)<1e-6),'Aerodynamic drag mismatch.')
 assert(all(abs(rollN-rollingForce)<1e-6),'Rolling resistance mismatch.')
+rollingKWh=trapz(t,rollingForce.*L.mec_veh_transVel)/3.6e6;
+rollingWork=trapz(L.mec_veh_transPos,rollN)/3.6e6;
+fprintf('Rolling resistance %.5f kWh from power, %.5f kWh from distance. Peak force %.3f N.\n', ...
+    rollingKWh,rollingWork,max(rollingForce))
 ratio = P.global.mec_iDiffAxle;
 ax = P.phys.mec.axle2;
 tin = L.hvs_zfCetrax_gbxOut_torque;

@@ -27,6 +27,7 @@ for sheet = ["sMP Parameters","Other Parameters"]
         groups(end+1) = group; %#ok<AGROW>
     end
 end
+evBusParameterUnits(rows(:,2:4))
 editable = false(size(groups));
 for i=1:numel(groups)
     for colNum=[2 4 5]
@@ -190,7 +191,7 @@ fig.Visible='on';
                 if ~any(editable(ids))
                     data=data(:,[1 2 3 5]);cols={'Parameter','Source','Unit','Definition'};
                     widths={'2x','2x',75,'4x'};canEdit=false;
-                    hints(k).Text='The controller calculates these limits during simulation.';
+                    hints(k).Text='The loss reserve comes from the drive maps. The recuperation limit changes during the run.';
                 end
             case 'curve'
                 m=numel(rows{ids(1),3});

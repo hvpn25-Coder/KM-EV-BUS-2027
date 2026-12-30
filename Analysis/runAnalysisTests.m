@@ -51,7 +51,14 @@ assert(~contains(html,'"consumption":[]'))
 assert(contains(html,['"targets":' jsonencode(defaults)]))
 assert(contains(html,'missing.mat') && contains(html,'Terminal energy waterfall') && ~contains(html,'/*DATA*/'))
 for i=1:numel(inputs)
-    x=load(inputs{i},'logout');L=x.logout;k=runs{i}.k;
+    x=load(inputs{i},'logout','sMP');L=x.logout;k=runs{i}.k;
+    P=x.sMP;
+    if isfield(L,'mec_veh_transVel') && isfield(P,'rollV')
+        v=L.mec_veh_transVel;
+        normal=P.global.mec_massVehicle_kg*P.g*cos(atan(L.env_road_slope_pct/100));
+        force=P.phys.mec.wheel1.fRollCoeff*normal.*min(1,v/P.rollV);
+        assert(abs(trapz(L.sec,force.*v)/3.6e6-k.rolling)<1e-7,'Rolling energy mismatch.')
+    end
     if isfield(L,'hvs_BRC_ACT_PowerCh1_kW')
         dump=L.hvs_BRC_ACT_PowerCh1_kW;
         assert(abs(trapz(L.sec,dump)/3600-k.resistor)<1e-7 && max(dump)==k.peakResistor)
