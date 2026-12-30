@@ -63,6 +63,12 @@ for i=1:numel(inputs)
     P=x.sMP;
     review=runs{i}.stopReview;
     assert(strcmp(review.mode,evRouteMode(P)))
+    if isfield(P,'bdry') && isfield(P.bdry.env,'timedHold')
+        dwell=L.s_StopTime>0;
+        assert(all(abs(L.mec_veh_transVel(dwell))*3.6<=1e-6),'Vehicle creep during dwell.')
+        assert(review.movingDwells==0 && review.dwellTravel<1e-6)
+        assert(all(L.env_stopRequest(dwell)==1 & L.drv_Accpdl_pos(dwell)==0))
+    end
     for row=1:review.planned
         vals=cell2mat(review.rows(row,2:9));
         if isnan(vals(2)),continue,end

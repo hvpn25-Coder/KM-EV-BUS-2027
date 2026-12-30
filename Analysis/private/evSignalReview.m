@@ -78,7 +78,7 @@ if isfield(L,'m_Way')
         append('env_routeComplete','1','Route complete')
         if isfield(L,'env_stopRequest')
             append('env_stopRequest','1','Stop requested')
-            append('env_stopIndex','1','Next stop index')
+            if isfield(L,'env_stopIndex'),append('env_stopIndex','1','Next stop index'),end
         end
     end
 end

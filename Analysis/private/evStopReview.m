@@ -3,7 +3,7 @@ function result=evStopReview(L,P,c)
 result.mode=evRouteMode(P);
 result.columns={'Stop','Desired m','Actual m','Error m','Desired s','Actual s','Error s','Still s','Travel m','Status'};
 result.note=sprintf(['Actual stop starts at %.2g km/h or below and ends at the first faster sample or log end. ' ...
-    'Still s counts standstill only (≤ 0.000001 km/h). Travel m shows creep. Errors are actual minus desired.'],c.stopSpeedKmh);
+    'Still s counts standstill only (≤ 0.000001 km/h). Travel m includes approach and departure below the threshold. Errors are actual minus desired.'],c.stopSpeedKmh);
 t=L.sec(:); x=L.mec_veh_transPos(:); speed=abs(L.mec_veh_transVel(:))*3.6;
 schedule=P.route;
 if isfield(P,'bdry') && isfield(P.bdry.env,'road')
@@ -62,4 +62,18 @@ end
 result.rows=rows;
 result.planned=size(rows,1);
 result.observed=nnz(used);
+if isfield(L,'s_StopTime')
+    % Exclude low-speed approach and departure from the actual dwell check.
+    [a,b]=evSegments(t,L.s_StopTime(:)>0,0);
+    result.dwells=numel(a);
+    result.movingDwells=0;
+    result.dwellTravel=0;
+    for i=1:numel(a)
+        ix=a(i):b(i);
+        result.movingDwells=result.movingDwells+any(speed(ix)>1e-6);
+        result.dwellTravel=result.dwellTravel+sum(abs(diff(x(ix))));
+    end
+    result.note=sprintf('During scheduled dwell, %d of %d stops had movement (%.4f m total). %s', ...
+        result.movingDwells,result.dwells,result.dwellTravel,result.note);
+end
 end

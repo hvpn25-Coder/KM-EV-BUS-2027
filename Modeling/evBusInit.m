@@ -147,6 +147,16 @@ stops.tolerance=0.04; % m before the station to request the final brake
 stops.launch=0.35; % m/s to leave a stationary waypoint
 sMP.bdry.env.stops=stops;
 t = sMP.route(:,1);
+% Apply the final brake two solver steps before each scheduled dwell.
+% Keep the brake applied through a terminal stop, including the last sample.
+arrival=find(diff(sMP.bdry.env.stationIndex)==0);
+holdOn=max(t(arrival)-2*sMP.dt,0);
+holdOff=t(arrival+1);
+edges=[holdOn;holdOff(holdOff<t(end))];
+change=[ones(size(holdOn));-ones(nnz(holdOff<t(end)),1)];
+[times,~,bin]=unique([0;edges;t(end)]);
+active=cumsum(accumarray(bin,[0;change;0]))>0;
+sMP.bdry.env.timedHold=[times double(active)];
 sMP.simStopTime=t(end);
 if sMP.distanceMode
     % A stalled or depleted vehicle must not run indefinitely.

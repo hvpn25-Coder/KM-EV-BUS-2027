@@ -32,6 +32,7 @@ logout.pct_Slope=logout.env_road_slope_pct;
 a = channel('evDriver');
 logout.drv_Accpdl_pos = a(:,1);
 logout.drv_Brkpdl_pos = a(:,2);
+if ~P.distanceMode,logout.env_stopRequest=a(:,3);end
 a = channel('evBMS');
 logout.HVB_MaxChrgCurr = a(:,1);
 logout.HVB_MaxDischrgCurr = a(:,2);
