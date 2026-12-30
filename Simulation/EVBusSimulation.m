@@ -38,6 +38,7 @@ for i=1:numel(groups)
     if editable(i), rows{i,3}=evBusNumeric(v,rows{i,2}); end
 end
 defaults = rows(:,3);
+readRoute=@evBusRoute;
 clear restore
 % A view binds every editable grid cell to a workbook parameter and index.
 views=cell(size(names));
@@ -68,7 +69,7 @@ sz=min([1190 740],screen(3:4)-[60 100]);
 fig=uifigure('Name','EV Bus 2027 | Vehicle configurator','Tag','EVBusSimulation', ...
     'Visible','off','Position',[round((screen(3:4)-sz)/2) sz]);
 root=uigridlayout(fig,[3 1],'RowHeight',{36,'1x',40},'Padding',[12 10 12 10],'RowSpacing',8);
-head=at(uigridlayout(root,[1 4],'ColumnWidth',{230,45,'1x',185},'Padding',[0 0 0 0]),1,1);
+head=at(uigridlayout(root,[1 5],'ColumnWidth',{215,42,'1x',155,185},'Padding',[0 0 0 0]),1,1);
 at(uilabel(head,'Text','Vehicle configurator','FontSize',20,'FontWeight','bold'),1,1);
 at(uilabel(head,'Text','Route'),1,2);
 routes=dir(fullfile(modelDir,'Route','*.mat'));
@@ -78,16 +79,18 @@ for f=1:numel(files)
     [~,label]=fileparts(files{f});
     labels{f}=strrep(label,'_',' ');
     routePath=fullfile(routes(f).folder,files{f});
-    if ismember('routeInfo',who('-file',routePath))
-        meta=load(routePath,'routeInfo');
-        labels{f}=sprintf('%s   |   %s   |   %.1f km',labels{f},meta.routeInfo.kind,meta.routeInfo.distance_km);
-    end
+    [env,~,kind]=readRoute(routePath);
+    labels{f}=sprintf('%s   |   %s   |   %.1f km',labels{f},kind,env.road.m_Way(end)/1000);
 end
 routeChoice=uidropdown(head,'Items',labels,'ItemsData',files,'Value','Stuttgart_Hamburg.mat','Tag','RouteChoice');
 
 at(routeChoice,1,3);
 routeChoice.ValueChangedFcn=@loadRoute;
-summary=at(uilabel(head,'HorizontalAlignment','right','FontWeight','bold'),1,4);
+routeMode=at(uidropdown(head,'Items',{'Time based','Distance based'}, ...
+    'ItemsData',{'time','distance'},'Value','distance','Tag','RouteMode', ...
+    'Tooltip','Follow elapsed time or actual vehicle position. Distance mode waits at each stop.', ...
+    'ValueChangedFcn',@loadRoute),1,4);
+summary=at(uilabel(head,'HorizontalAlignment','right','FontWeight','bold'),1,5);
 tabs=at(uitabgroup(root),2,1);
 foot=at(uigridlayout(root,[1 4],'ColumnWidth',{'1x',110,110,150},'Padding',[0 0 0 0]),3,1);
 status=at(uilabel(foot,'Text','Changes apply to this session. Excel stays unchanged.', ...
@@ -149,9 +152,8 @@ fig.Visible='on';
     end
 
     function loadRoute(~,~)
-        tmp=load(fullfile(modelDir,'Route',routeChoice.Value),'route');
-        trip=tmp.route;
-        summary.Text=sprintf('%.1f km    |    %.0f min',trapz(trip(:,1),trip(:,2))/3600,trip(end,1)/60);
+        [~,trip]=readRoute(fullfile(modelDir,'Route',routeChoice.Value));
+        summary.Text=sprintf('%.1f km  |  %.0f min plan',trapz(trip(:,1),trip(:,2))/3600,trip(end,1)/60);
         drawPreview(tabs.SelectedTab.UserData)
     end
 
@@ -384,8 +386,14 @@ fig.Visible='on';
                 col=2;unit='km/h';metric='Target speed';
                 if k==2 || k==8,col=4;unit='°C';metric='Ambient temperature';end
                 if k==7 || k==6,col=3;unit='%';metric='Road grade';end
-                plot(ax,trip(:,1)/60,trip(:,col),'LineWidth',1.1)
-                xlabel(ax,'Elapsed time (min)');ylabel(ax,unit)
+                if strcmp(routeMode.Value,'distance')
+                    plot(ax,cumtrapz(trip(:,1),trip(:,2))/3600,trip(:,col),'LineWidth',1.1)
+                    xlabel(ax,'Distance (km)')
+                else
+                    plot(ax,trip(:,1)/60,trip(:,col),'LineWidth',1.1)
+                    xlabel(ax,'Elapsed time (min)')
+                end
+                ylabel(ax,unit)
                 title(ax,[metric ' along the selected route'])
         end
         grid(ax,'on')
@@ -401,7 +409,7 @@ fig.Visible='on';
             oldPath=path;
             undoPath=onCleanup(@()path(oldPath));
             addpath(modelDir)
-            sMP=evBusInit(rows(editable,2:3),routeChoice.Value);
+            sMP=evBusInit(rows(editable,2:3),routeChoice.Value,routeMode.Value);
             [~,tripName]=fileparts(sMP.routeFile);
             mdl='EV_Bus_2027';
             file=fullfile(modelDir,[mdl '.slx']);
@@ -418,23 +426,26 @@ fig.Visible='on';
             in=in.setVariable('sMP',sMP);
             in=in.setModelParameter('InitFcn','','StopFcn','','ReturnWorkspaceOutputs','on');
             result=sim(in);
-            logout=evBusLog(result);
+            logout=evBusLog(result,sMP);
             t=logout.sec;
             count=floor(sMP.route(end,1)/sMP.logDt+1e-8)+1;
-            assert(numel(t)==count && t(1)==0 && all(abs(diff(t)-sMP.logDt)<1e-8),'Incomplete time log.')
+            assert((sMP.distanceMode || numel(t)==count) && t(1)==0 && all(abs(diff(t)-sMP.logDt)<1e-8),'Incomplete time log.')
             for field=fieldnames(logout)'
                 x=logout.(field{1});
                 assert(isequal(size(x),size(t)) && all(isfinite(x)),'Invalid signal %s.',field{1})
             end
             dlg.Message='Saving logged signals and parameters...';
             drawnow
-            filename=['EV_Bus_2027_' tripName '_' char(datetime('now','Format','yyyyMMdd_HHmmss_SSS')) '.mat'];
+            filename=['EV_Bus_2027_' tripName '_' sMP.routeMode '_' char(datetime('now','Format','yyyyMMdd_HHmmss_SSS')) '.mat'];
             target=fullfile(folder,filename);
             assert(~isfile(target),'Output already exists. Please run again.')
             save(target,'logout','sMP','-v7.3')
             status.Text=sprintf('Saved %s   |   %.3f km   |   Final SOC %.2f%%',filename, ...
                 logout.mec_veh_transPos(end)/1000,logout.HVB_SOC_Actl(end));
             status.Tooltip=target;
+            if sMP.distanceMode && ~logout.env_routeComplete(end)
+                status.Text=['Route incomplete. Time limit reached. ' status.Text];
+            end
         catch err
             status.Text=['Run failed. ' err.message];
             clear done

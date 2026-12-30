@@ -19,7 +19,8 @@ for j=1:numel(inputs)
         x=load(inputs{j},'logout','sMP');
         result=evAnalyze(x.logout,x.sMP,c,modelDir);
         if j==1,base=x.sMP.route;end
-        result.sameRoute=isequaln(x.sMP.route,base);
+        % Converting legacy km/h to m/s and back can change the last bit.
+        result.sameRoute=isequal(size(x.sMP.route),size(base)) && all(abs(x.sMP.route-base)<1e-8,'all');
         result.file=[name ext];runs{j}=result;
         clear x result
     catch err

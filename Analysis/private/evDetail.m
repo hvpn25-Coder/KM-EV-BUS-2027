@@ -182,7 +182,16 @@ K.routeAscentP=K.up-K.down;
 K.auxOpen=K.aux*100/K.km;
 K.rollingWh=K.rolling*1000/K.km;
 K.airWh=K.drag*1000/K.km;
-K.sourceMismatch=max(abs(S.target-interp1(P.route(:,1),P.route(:,2),t,'linear','extrap')));
+if isfield(S,'stopRequest')
+    road=P.bdry.env.road;
+    x=min(S.km*1000,road.m_Way(end));
+    reference=sqrt(interp1(road.m_Way,road.mps_SpeedRq.^2,x));
+    reference=max(reference,P.bdry.env.stops.launch);
+    reference(logical(S.stopRequest))=0;
+    K.sourceMismatch=max(abs(S.target-3.6*reference));
+else
+    K.sourceMismatch=max(abs(S.target-interp1(P.route(:,1),P.route(:,2),t,'linear','extrap')));
+end
 K.badRatio=0;
 if K.gearError==0
     ratios=P.ctrl.cpc.dep.iT(:);K.badRatio=nnz(abs(ratios(S.gear)-S.ratio)>1e-6);

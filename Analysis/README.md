@@ -4,6 +4,12 @@ In MATLAB, open the Analysis folder and run `EVBusAnalysis`. The app lists the s
 
 **Report sections** controls the optional chapters. Overview, data quality and methods are always visible. The output folder defaults to Analysis/Results. The app opens the result in the default browser unless you clear the checkbox.
 
+## Stop comparison
+
+Choose a reference run and open **Stop comparison**. The HTML report shows the same rows under **Route and duty cycle**. The mode comes from the saved parameters. Files predating the selector used time mode. Planned stops use the saved road stations or the zero-speed intervals in a legacy schedule.
+
+Actual position is measured when speed first falls to 0.5 km/h or below. Actual duration includes low-speed creep until the first faster sample or log end. **Still s** isolates standstill and **Travel m** shows how far the bus moved during the stop. The time resolution is the logging interval. Distance mode matches stops by controller index. Time mode matches by overlap with the planned stop interval.
+
 ## Engineering targets
 
 In **Targets and assumptions**, choose **Open Excel targets**. Edit the yellow cells E7:E14 on the Targets sheet of Config/EngineeringTargets.xlsx. Keep keys, units and comparison rules intact. Type 60 for 60 percent. Clear a cell to leave the indicator unclassified. Save the workbook, click **Reload targets**, then regenerate the report. Existing HTML files retain their original settings.

@@ -12,17 +12,24 @@ titleRow=uigridlayout(grid,[1 3],'ColumnWidth',{'1x',140,130},'Padding',[0 0 0 0
 uilabel(titleRow,'Text','Vehicle energy and performance review','FontSize',20,'FontWeight','bold');
 uibutton(titleRow,'Text','Add MAT files','ButtonPushedFcn',@browse);
 uibutton(titleRow,'Text','Refresh folder','ButtonPushedFcn',@discover);
-baseRow=uigridlayout(grid,[1 2],'ColumnWidth',{130,'1x'},'Padding',[0 0 0 0]);
+baseRow=uigridlayout(grid,[1 3],'ColumnWidth',{130,'1x',205},'Padding',[0 0 0 0]);
 uilabel(baseRow,'Text','Reference run','FontWeight','bold');
 baseline=uidropdown(baseRow,'Tag','Reference','ValueChangedFcn',@setBase);
+modeLabel=uilabel(baseRow,'Tag','ReferenceMode','FontWeight','bold');
 tabs=uitabgroup(grid);
 choose=uitab(tabs,'Title','Simulation results');
 cg=uigridlayout(choose,[3 1],'RowHeight',{24,'1x',25});
 uilabel(cg,'Text','Select one or more completed simulations. The reference is included automatically.');
-list=uitable(cg,'Tag','RunList','ColumnName',{'Include','MAT file','Size (MB)','Location'}, ...
-    'ColumnEditable',[true false false false],'ColumnFormat',{'logical','char','numeric','char'}, ...
-    'ColumnWidth',{75,'3x',95,'2x'},'RowName',{},'CellEditCallback',@changed);
+list=uitable(cg,'Tag','RunList','ColumnName',{'Include','MAT file','Mode','Size (MB)','Location'}, ...
+    'ColumnEditable',[true false false false false],'ColumnFormat',{'logical','char','char','numeric','char'}, ...
+    'ColumnWidth',{75,'3x',155,95,'2x'},'RowName',{},'CellEditCallback',@changed);
 uilabel(cg,'Text','Vehicle settings come from saved sMP. Engineering targets come from Excel.');
+stopTab=uitab(tabs,'Title','Stop comparison','Tag','StopComparison');
+stopLayout=uigridlayout(stopTab,[3 1],'RowHeight',{30,'1x',48});
+stopTitle=uilabel(stopLayout,'FontWeight','bold','FontSize',15,'Tag','StopTitle');
+stopTable=uitable(stopLayout,'Tag','StopTable','RowName',{}, ...
+    'ColumnWidth',{85,'1x','1x','1x','1x','1x','1x','1x','1x',115});
+stopNote=uilabel(stopLayout,'WordWrap','on');
 preview=uitab(tabs,'Title','Signal review','Tag','SignalPreview');
 pg=uigridlayout(preview,[2 1],'RowHeight',{32,'1x'});
 toolbar=uigridlayout(pg,[1 3],'ColumnWidth',{165,'1x',125},'Padding',[0 0 0 0]);
@@ -80,6 +87,33 @@ discover()
 fig.Visible='on';
 
     function readSignals(~,~)
+        if isempty(paths)
+            modeLabel.Text='';
+        else
+            modeLabel.Text=['Mode   ' list.Data{baseline.Value,3}];
+        end
+        if tabs.SelectedTab==stopTab
+            stopTable.Data={};stopNote.Text='';stopTitle.Text='Select a reference run.';
+            if isempty(paths),return,end
+            try
+                snapshot=load(paths{baseline.Value},'logout','sMP');
+                stats=evStopReview(snapshot.logout,snapshot.sMP,c);
+                stopTitle.Text=sprintf('%s    |    %d of %d planned stops observed',stats.mode,stats.observed,stats.planned);
+                stopNote.Text=stats.note;
+                stopTable.ColumnName=stats.columns;
+                data=stats.rows;
+                for col=2:9
+                    for row=1:size(data,1)
+                        value=data{row,col};
+                        if isnan(value),data{row,col}='—';else,data{row,col}=sprintf('%.3f',value);end
+                    end
+                end
+                stopTable.Data=data;
+            catch err
+                stopTitle.Text='Stop comparison unavailable';stopNote.Text=err.message;
+            end
+            return
+        end
         if tabs.SelectedTab==gearTab
             gearData=[];gearPick.Enable='off';gearGrid.Data=[];gearTable.Data=[];
             gearGrid.ColumnName={};gearGrid.RowName={};
@@ -161,10 +195,15 @@ fig.Visible='on';
         fillList([old(:);find(ismember(paths(:),files))])
     end
     function fillList(selected)
-        tab=cell(numel(paths),4);
+        tab=cell(numel(paths),5);
         for i=1:numel(paths)
             f=dir(paths{i});
-            tab(i,:)={ismember(i,selected),f.name,round(f.bytes/1e6,1),f.folder};
+            try
+                run=load(paths{i},'sMP');mode=evRouteMode(run.sMP);
+            catch
+                mode='Unavailable';
+            end
+            tab(i,:)={ismember(i,selected),f.name,mode,round(f.bytes/1e6,1),f.folder};
         end
         list.Data=tab;baseline.ItemsData=[];baseline.Items=tab(:,2)';
         if ~isempty(paths)
@@ -179,7 +218,9 @@ fig.Visible='on';
     end
     function changed(~,~)
         selected=find(cell2mat(list.Data(:,1)));
-        if ~isempty(selected)&&~ismember(baseline.Value,selected),baseline.Value=selected(1);end
+        if ~isempty(selected)&&~ismember(baseline.Value,selected)
+            baseline.Value=selected(1);readSignals([],[])
+        end
         status.Text=sprintf('%d simulations selected.',numel(selected));
     end
     function pickFolder(~,~)

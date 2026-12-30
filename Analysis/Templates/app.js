@@ -68,7 +68,7 @@ const tests=()=>[
  ['Terminal energy closure',k.balancePct,C.balanceTolerancePct,'% draw'],
  ['DC link',k.dcResidual,C.powerResidualKW,'kW'],['Motor + inverter',k.driveResidual,C.powerResidualKW,'kW'],['Gearbox map',k.gearMapError,0.000001,'kW'],['Gearbox power',k.gearResidual,C.powerResidualKW,'kW'],['Gearbox speed × ratio',k.gearSpeedError,0.00001,'rad/s'],['Final drive',k.axleResidual,C.powerResidualKW,'kW'],
  ['Longitudinal force in motion',k.forceResidual,1,'N'],['Brake blending',k.brakeMismatch,1,'N'],['Request clamp',k.controlError,.001,'Nm'],['Gear / ratio mismatches',k.badRatio+k.gearError,0,'samples'],
- ['Motor limit violation',k.torqueViolation,.001,'Nm'],['Current beyond BMS',k.currentViolation,.001,'A'],['SOC out of bounds',k.badSOC,0,'samples'],['Nonpositive voltage',k.badVoltage,0,'samples'],['Drive and battery signal checks',k.aliasError,.00001,'max Δ'],['Logging interval error',k.timeError,.00001,'s'],['Route end mismatch',Math.abs(k.routeGap),k.step+.00001,'s'],['Target replay',k.sourceMismatch,.01,'km/h'],['Map bounds',k.clipped,0,'map-samples'],['Distance shortfall',Math.max(0,100-k.completion),1,'%']];
+ ['Motor limit violation',k.torqueViolation,.001,'Nm'],['Current beyond BMS',k.currentViolation,.001,'A'],['SOC out of bounds',k.badSOC,0,'samples'],['Nonpositive voltage',k.badVoltage,0,'samples'],['Drive and battery signal checks',k.aliasError,.00001,'max Δ'],['Logging interval error',k.timeError,.00001,'s'],P.distanceMode?['Unfinished route',r.route.completed?0:1,0,'flag']:['Route end mismatch',Math.abs(k.routeGap),k.step+.00001,'s'],['Target replay',k.sourceMismatch,.01,'km/h'],['Map bounds',k.clipped,0,'map-samples'],['Distance shortfall',Math.max(0,100-k.completion),1,'%']];
 const categories=()=>[['Rolling resistance',k.rolling],['Air drag',k.drag],['Auxiliaries',k.aux],['Motors',k.motor],['Inverters',k.inverter],['Gearbox',k.gearLoss],['Final drive',k.axle],['Brake resistor',k.resistor],['Friction brakes',k.friction],['Grade work',k.climb],['Kinetic change',k.kinetic]];
 const ranked=()=>categories().filter(x=>x[1]>0).sort((a,b)=>b[1]-a[1]);
 const scenarios=()=>unpack(r.sensitivity,6).sort((a,b)=>b[2]-a[2]);
@@ -76,7 +76,7 @@ const fatal=()=>tests().filter(t=>t[1]!=null&&t[1]>t[2]);
 function overview(){
 const top=ranked()[0]||['Unresolved',0],best=scenarios()[0],bad=fatal();
 const partial=bad.length?`<div class="call warn">${bad.length} checks need review. ${bad.map(b=>b[0]).join(' · ')}. Resolve before sign-off.</div>`:'';
-const hero=`<div class="hero">${bus()}<div><div class="over">EV BUS 2027 &nbsp; / &nbsp; Energy & performance review</div><h1>${esc(r.route.name.replace(' to ',' → '))}</h1><p>${esc(r.route.kind)} &nbsp; · &nbsp; ${num(k.km,1)} km &nbsp; · &nbsp; ${num(k.duration/60,1)} min</p><small>${num(P.global.mec_massVehicle_kg/1000,1)} t &nbsp; / &nbsp; ${P.phys.eess.HVBA_n} parallel packs &nbsp; / &nbsp; 2 × ${P.driveKW} kW &nbsp; / &nbsp; ${num(k.ambientMin,1)} to ${num(k.ambientMax,1)} °C</small><div class="file">${esc(r.file)} &nbsp; · &nbsp; ${D.generated}</div></div></div>`;
+const hero=`<div class="hero">${bus()}<div><div class="over">EV BUS 2027 &nbsp; / &nbsp; Energy & performance review</div><h1>${esc(r.route.name.replace(' to ',' → '))}</h1><p>${esc(r.stopReview.mode)} &nbsp; · &nbsp; ${esc(r.route.kind)} &nbsp; · &nbsp; ${num(k.km,1)} km &nbsp; · &nbsp; ${num(k.duration/60,1)} min</p><small>${num(P.global.mec_massVehicle_kg/1000,1)} t &nbsp; / &nbsp; ${P.phys.eess.HVBA_n} parallel packs &nbsp; / &nbsp; 2 × ${P.driveKW} kW &nbsp; / &nbsp; ${num(k.ambientMin,1)} to ${num(k.ambientMax,1)} °C</small><div class="file">${esc(r.file)} &nbsp; · &nbsp; ${D.generated}</div></div></div>`;
 const findings=[
  ['Where the energy went',`${top[0]} accounted for ${num(top[1],2)} kWh. Rolling and aerodynamic work together were ${num(k.rolling+k.drag)} kWh. The net climb contributed ${num(k.climb)} kWh.`],
  ['Tracking under load',`The bus covered ${num(k.completion,3)}% of scheduled distance. It lagged by more than ${C.speedTolerance} km/h for ${num(k.deficitTime,1)} s. Requested traction exceeded the available torque during ${num(k.deficitClip,1)} s of that deficit.`],
@@ -100,11 +100,19 @@ const pts=a.map(p=>[p[2]*Math.cos(a[0][1]*Math.PI/180),-p[1]]),x=pts.map(p=>p[0]
 const xy=pts.map(p=>[200+(p[0]-xmin-w/2)*q,126+(p[1]-ymin-h/2)*q]);
 return `<svg viewBox="0 0 400 255" class="route"><defs><pattern id="grid" width="24" height="24" patternUnits="userSpaceOnUse"><path d="M0 24V0H24" fill="none" stroke="#dae6e9"/></pattern></defs><rect width="400" height="255" fill="#f4f9fa"/><rect width="400" height="255" fill="url(#grid)"/><polyline fill="none" stroke="#007b72" stroke-linejoin="round" stroke-width="3" points="${xy.map(p=>p.map(x=>x.toFixed(1)).join(',')).join(' ')}"/>${[0,xy.length-1].map((j,i)=>`<circle cx="${xy[j][0]}" cy="${xy[j][1]}" r="6" stroke="white" stroke-width="2" fill="${i?'#ce6b25':'#103452'}"/><text x="${xy[j][0]+10}" y="${xy[j][1]-7}" font-size="12">${i?'B':'A'}</text>`).join('')}<text x="12" y="21" font-size="12">↑ N</text></svg><small>A · ${a[0].slice(1,3).map(x=>num(x,4)).join(', ')} &nbsp; B · ${a.at(-1).slice(1,3).map(x=>num(x,4)).join(', ')}</small>`}
 const binTable=b=>table(['Band','s','km','Net kWh','kWh/100 km','Loss¹','Service','Grade','Aux'],b.labels.map((label,j)=>[label,...b.values[j]]).filter(row=>row[1]>0));
+function stopComparison(){
+ const s=r.stopReview,rows=unpack(s.rows,s.columns.length);
+ if(!rows.length)return box('Stop comparison',note('No stops scheduled for this route.'));
+ const peak=i=>rows.reduce((m,row)=>Number.isFinite(row[i])?Math.max(m,Math.abs(row[i])):m,0);
+ const summary=s.observed+' of '+s.planned+' planned stops observed.'+(s.observed?' Largest absolute errors were '+num(peak(3),3)+' m in position and '+num(peak(6),3)+' s in duration.':'');
+ const body=rows.map(row=>row.map((v,i)=>i===0||i===s.columns.length-1?v:num(v,3)));
+ return box('Stop comparison · '+esc(s.mode),note(summary)+table(s.columns,body)+note(s.note));
+}
 function route(){
 const g=r.route.geo;
 return grid(box('Scheduled road geometry',routeMap()),box('Duty summary',metrics([['targetKm','Scheduled','km'],['km','Actual','km'],['moving','Moving','s'],['stopped','Stationary','s'],['movingSpeed','Moving mean','km/h'],['stops','Stops incl. terminals','count'],['stopDuration','Mean stop','s'],['stopsPerKm','Stop frequency','/km'],['up','Cumulative rise','m'],['down','Cumulative descent','m'],['ascentPerKm','Ascent intensity','m/km']])))+
-note(esc(r.route.source))+
-box('Terrain and operating conditions',(g?.length?chart([g.map(x=>x[3])],['Scheduled terrain'],'m',{x:g.map(x=>x[0]),xunit:'km',size:'small'}):'')+chart(['grade'],['Applied grade'],'%',{size:'small'})+chart(['ambient'],['Ambient'],'°C',{size:'small'})+note('Grade and ambient follow scheduled time. Grade work uses actual wheel travel. The geographic profile follows the schedule.'))+
+note(esc(r.route.source))+stopComparison()+
+box('Terrain and operating conditions',(g?.length?chart([g.map(x=>x[3])],['Scheduled terrain'],'m',{x:g.map(x=>x[0]),xunit:'km',size:'small'}):'')+chart(['grade'],['Applied grade'],'%',{size:'small'})+chart(['ambient'],['Ambient'],'°C',{size:'small'})+note(P.distanceMode?'Distance mode. Requested speed, grade and ambient temperature follow actual vehicle position. Dwell starts at standstill. Elapsed time differs from plan by '+num(-k.routeGap,1)+' s.':'Time mode. Requested speed, grade and ambient temperature follow scheduled time. Grade work uses actual wheel travel.'))+
 box('Operating distribution',select('bins',Object.keys(r.bins))+'<div id="distribution"></div>'+note('¹ Loss combines motor, inverter, gearbox, axle and battery heat in kWh. Service, grade and auxiliary terms are also kWh. Overlapping conditions are shown in separate breakdowns.'))+
 box('Highest net energy segments',table(['Start km','Length km','Net kWh','Grade kWh','Aux kWh','Service kWh'],r.segments.values.map((a,i)=>[i*C.segmentKm,a[1],a[2],a[6],a[7],a[5]]).sort((a,b)=>b[2]-a[2]).slice(0,8))+note('Logged intervals are assigned to their starting bin. Short final segments may have different lengths.'))+details('All distance segments',binTable(r.segments))}
 function economy(){return cards([['Terminal intensity',k.perKm,'kWh/km','Actual travel',3],['Electric mileage',k.mileage,'km/kWh','Net energy'],['Specific consumption',k.whkm,'Wh/km','Terminal'],['Mass intensity',k.tonneKm,'Wh/t·km','Total vehicle mass']])+
@@ -205,7 +213,7 @@ function differences(u,v){
 function comparison(){
  if(R.length===1)return note('One file selected. Add a second file to compare configurations.');
  const keys=['consumption','net','km','avg','ascentPerKm','startSOC','endSOC','rmse','shifts','capture','currentUtil','temperature','motor','inverter','gearLoss','gearDriveEfficiency','gearRegenEfficiency','axle','aux','heat','rolling','drag','friction','climb'];
- return box('Engineering targets by run',table(['Measure','Target',...R.map((_,i)=>'Run '+(i+1))],targetRows(k).map((v,i)=>[v[0],v[2],...R.map(o=>targetRows(o.k)[i][4])]),'targetGrid'))+box('Across the selected simulations',table(['Run','Duty','km','kWh/100 km','Δ vs ref. %','m rise/km','Aux kWh/100 km','Gearbox kWh','Capture %','RMS km/h'],R.map((a,i)=>[i+1,a.route.name,a.k.km,a.k.consumption,base.k.consumption?100*(a.k.consumption-base.k.consumption)/Math.abs(base.k.consumption):null,a.k.ascentPerKm,a.k.auxOpen,a.k.gearLoss,a.k.capture,a.k.rmse])))+
+ return box('Engineering targets by run',table(['Measure','Target',...R.map((_,i)=>'Run '+(i+1))],targetRows(k).map((v,i)=>[v[0],v[2],...R.map(o=>targetRows(o.k)[i][4])]),'targetGrid'))+box('Across the selected simulations',table(['Run','Duty','Mode','km','kWh/100 km','Δ vs ref. %','m rise/km','Aux kWh/100 km','Gearbox kWh','Capture %','RMS km/h'],R.map((a,i)=>[i+1,a.route.name,a.stopReview.mode,a.k.km,a.k.consumption,base.k.consumption?100*(a.k.consumption-base.k.consumption)/Math.abs(base.k.consumption):null,a.k.ascentPerKm,a.k.auxOpen,a.k.gearLoss,a.k.capture,a.k.rmse])))+
  note('Run 1 is the selected reference. Route, configuration and initial state can all change consumption. The comparison reports associations. Δ is candidate minus reference.')+
  R.slice(1).map((o,j)=>{
  let diff=differences(base.parameters,o.parameters),title='Run '+(j+2)+' · '+esc(o.route.name);
@@ -245,7 +253,7 @@ function render(){
  document.querySelectorAll('[data-ev]').forEach(b=>b.onclick=()=>episode(+b.dataset.ev));episode(0);link();bindNative();mark()
 }
 function mark(){let i=0;document.querySelectorAll('section').forEach(a=>{if(a.getBoundingClientRect().top<110)i=+a.id.slice(1)});document.querySelectorAll('nav a').forEach(a=>a.classList.toggle('on',a.hash==='#s'+i))}
-$('#run').innerHTML=R.map((a,i)=>`<option value="${i}">${i+1} · ${esc(a.route.name)}${i?'':' (reference)'}</option>`).join('');
+$('#run').innerHTML=R.map((a,i)=>`<option value="${i}">${i+1} · ${esc(a.route.name)} · ${esc(a.stopReview.mode)}${i?'':' (reference)'}</option>`).join('');
 $('#run').onchange=e=>{selection=+e.target.value;render();window.scrollTo(0,0)};
 $('#meta').innerHTML='ANALYSIS '+D.version+'<br>'+R.length+' simulated run(s) · '+D.matlab;
 $('nav').innerHTML=tags.map((s,i)=>enabled(i)?`${({0:'<h4>REVIEW</h4>',5:'<h4>SUBSYSTEMS</h4>',14:'<h4>DECISIONS</h4>'})[i]||''}<a href="#s${i}"><span>${pad(i)}</span>${s}</a>`:'').join('');

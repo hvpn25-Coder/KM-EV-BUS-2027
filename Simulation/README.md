@@ -2,12 +2,16 @@
 
 Open `EVBusSimulation.m` in MATLAB and click **Run**. The launcher finds the sibling `Modeling` folder automatically.
 
-1. Select a **Route** at the top. Stuttgart to Hamburg is the default. The [route catalogue](../Modeling/Route/README.md) describes the ten additional drives. Reopen the launcher after adding route files.
+1. Select a **Route** and choose **Time based** or **Distance based** beside it. Stuttgart to Hamburg in distance mode is the GUI default. The [route catalogue](../Modeling/Route/README.md) describes the ten additional drives. Reopen the launcher after adding route files.
 2. Choose a subsystem tab. Use the dropdown within a tab to switch between settings, curves and maps. Double-click a value and press Enter to commit it. **Preview** toggles the plot to give the table more room.
 3. Select a cell to see its parameter name and original value below the grid. **Reset parameter** restores that whole parameter, including every page of a selected map. **Reset tab** and **Reset all** restore larger groups. Reopen the launcher to pick up changes saved in Excel.
 4. Click **Run and save**. Wait for the saved filename, distance and final SOC to appear at the bottom.
 
-Each completed run creates a separate `EV_Bus_2027_<route>_yyyyMMdd_HHmmss_SSS.mat` file beside the script. Load it with MATLAB's `load` command to inspect `logout`, `sMP.routeFile` and `sMP.route`. The workbook stays unchanged.
+Each run creates `EV_Bus_2027_<route>_<mode>_yyyyMMdd_HHmmss_SSS.mat` beside the script. Inspect `sMP.routeMode` and `sMP.bdry.env.road` for the mode and original stations. The runtime `sMP.route` matrix holds the planned elapsed seconds, km/h, percent grade and °C.
+
+**Time based** follows the schedule, including planned stop intervals, even when vehicle speed deviates from the target. **Distance based** looks up speed, grade and ambient temperature at the actual position. The displayed route duration is an estimate. The bus brakes at each stop, waits at standstill, then departs. After the final dwell the model allows one logging interval to capture completion. A timeout at twice the planned duration plus 300 seconds saves a partial run if the bus cannot finish.
+
+The five road fields are sampled every 0.1 s by default. `logout.m_Way` is scheduled distance in time mode or actual position clipped to the route in distance mode. `logout.mec_veh_transPos` always gives actual position. `logout.s_StopTime` shows the assigned duration while dwelling and zero otherwise. `env_distanceMode` and `env_routeComplete` are binary flags. Distance mode also records `env_stopIndex` (one-based next stop, including the destination) and `env_stopRequest` (braking or holding at that stop).
 
 ## Editing maps
 

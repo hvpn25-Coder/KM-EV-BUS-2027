@@ -17,19 +17,30 @@ Choose a drive in the Route selector in [EVBusSimulation](../../Simulation/EVBus
 
 ## Using the data
 
-Each new file contains three variables. The original Stuttgart file retains its existing format.
+Each MAT file contains only `sMP`. Its `sMP.bdry.env.road` structure has five fields.
 
-- `route` has four columns in model order (elapsed seconds, target km/h, road grade in percent, ambient °C). Samples are spaced by distance, with extra rows during dwell. Simulink interpolates in time and logs every 0.1 seconds by default.
-- `geo` holds matching WGS84 coordinates, cumulative road distance and the modeled elevation profile in metres. These describe the scheduled journey. Actual bus position can differ when speed tracking is imperfect.
-- `routeInfo` records the departure, speed assumptions, stop count, grade filter settings and exact source URLs. The date defines the weather scenario. The road network is from the routing query and is not a historical road reconstruction.
+| Field | Meaning |
+|---|---|
+| `m_Way` | Increasing scheduled distance in metres, starting at zero |
+| `mps_SpeedRq` | Requested speed in m/s at each station |
+| `s_StopTime` | Dwell in seconds at each station, zero where there is no dwell |
+| `altitude_abs_startPos_m` | Scalar starting altitude in metres |
+| `pct_Slope` | Signed road grade in percent, positive uphill |
 
-For example, from the Modeling folder in MATLAB, inspect the mountain profile with
+Use equal-length double column vectors except for the scalar altitude. Set speed to zero at every stop. Include at least one moving station between stops. The elapsed travel time between stations is twice their distance difference divided by the sum of their speeds. The loader repeats each stop at departure to hold zero speed during timed replay.
+
+Distance mode interpolates squared speed between stations and takes the square root, consistent with constant acceleration on each segment. Grade and ambient temperature interpolate linearly by actual position. At a stop, a 0.04 m approach tolerance initiates braking. The timer counts stationary solver steps, rounding dwell up to the next step. The brake stays applied during dwell. A 0.35 m/s minimum moving request lets the vehicle leave zero-speed waypoints. The stop request always overrides this minimum.
+
+`../RouteSupport.mat` keeps the original weather, map coordinates, terrain, source URLs and timing references keyed by filename. New filenames without weather data use 20 °C with a warning. The original Stuttgart distance is reconstructed from its speed and time to preserve its schedule. The largest difference from the map stations is 1.3 m.
+
+From the Modeling folder, inspect the mountain speed profile with
 
 ```matlab
 trip = load(fullfile('Route','Innertkirchen_Oberwald.mat'));
-plot(trip.geo.distance_m/1000,trip.geo.elevation_m)
+road = trip.sMP.bdry.env.road;
+plot(road.m_Way/1000,road.mps_SpeedRq)
 xlabel('Distance (km)')
-ylabel('Elevation (m)')
+ylabel('Requested speed (m/s)')
 ```
 
 ## Sources and limitations

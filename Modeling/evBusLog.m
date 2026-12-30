@@ -1,4 +1,4 @@
-function logout = evBusLog(output)
+function logout = evBusLog(output,P)
 % Convert subsystem arrays to the Signals sheet names. Pedals are fractions.
 fromSimulation = nargin>0;
 a = channel('evEnvironment');
@@ -6,6 +6,29 @@ logout.sec = a(:,1);
 logout.drv_v_des_kmh = a(:,2);
 logout.env_road_slope_pct = a(:,3);
 logout.env_Temperature = a(:,4);
+if nargin<2,P=evalin('base','sMP');end
+road=P.bdry.env.road;
+t=logout.sec;
+logout.mps_SpeedRq=logout.drv_v_des_kmh/3.6;
+logout.env_distanceMode=repmat(P.distanceMode,size(t));
+if P.distanceMode
+    status=channel('evRouteStatus');
+    logout.s_StopTime=status(:,1);
+    logout.env_stopIndex=status(:,2);
+    logout.env_routeComplete=status(:,3);
+    logout.env_stopRequest=status(:,4);
+else
+    % Integrate each linear segment of the original timed speed profile.
+    segment=discretize(t, [P.route(1:end-1,1);inf]);
+    station=P.bdry.env.stationIndex(segment);
+    elapsed=t-P.route(segment,1);
+    logout.m_Way=road.m_Way(station)+elapsed.*(road.mps_SpeedRq(station)+logout.mps_SpeedRq)/2;
+    logout.s_StopTime=road.s_StopTime(station);
+    logout.s_StopTime(P.bdry.env.stationIndex(segment+1)~=station | t>=P.route(end,1))=0;
+    logout.env_routeComplete=double(t>=P.route(end,1)-1e-8);
+end
+logout.altitude_abs_startPos_m=repmat(road.altitude_abs_startPos_m,size(t));
+logout.pct_Slope=logout.env_road_slope_pct;
 a = channel('evDriver');
 logout.drv_Accpdl_pos = a(:,1);
 logout.drv_Brkpdl_pos = a(:,2);
@@ -94,6 +117,9 @@ logout.mec_veh_FiAirDrag_info = a(:,3);
 logout.mec_veh_transAcc = a(:,4); % m/s^2
 logout.mec_veh_transVel = a(:,5); % m/s
 logout.mec_veh_transPos = a(:,6); % m
+if P.distanceMode
+    logout.m_Way=min(logout.mec_veh_transPos,road.m_Way(end));
+end
 for k = 1:4
     logout.(sprintf('mec_brk_Wheel%d_TiLossRollRes_info',k)) = a(:,6+k); % Nm
 end

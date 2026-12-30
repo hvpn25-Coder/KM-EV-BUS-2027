@@ -1,4 +1,4 @@
-function sMP = evBusInit(data,routeName)
+function sMP = evBusInit(data,routeName,routeMode)
 % Use workbook defaults unless a validated GUI snapshot is supplied.
 modelDir = fileparts(mfilename('fullpath'));
 if nargin==0 || isempty(data)
@@ -125,10 +125,33 @@ assert(ismember(string(routeName),string({dir(fullfile(modelDir,'Route','*.mat')
     'Select an existing MAT file in Modeling/Route.')
 routeFile = fullfile(modelDir,'Route',routeName);
 sMP.routeFile = routeName;
-trip = load(routeFile,'route');
-validateattributes(trip.route,{'double'},{'2d','real','finite','ncols',4},routeFile,'route')
-sMP.route = trip.route;
+[sMP.bdry.env,sMP.route] = evBusRoute(routeFile);
+if nargin<3,routeMode='time';end
+sMP.routeMode=validatestring(routeMode,{'time','distance'});
+sMP.distanceMode=double(strcmp(sMP.routeMode,'distance'));
+road=sMP.bdry.env.road;
+first=[true;diff(sMP.bdry.env.stationIndex)>0];
+sMP.bdry.env.ambient_C=sMP.route(first,4);
+% Each zero-speed station is visited once. The end always terminates the run.
+points=find(road.mps_SpeedRq==0 | road.s_StopTime>0);
+if road.s_StopTime(1)==0,points(points==1)=[];end
+points=unique([points;numel(road.m_Way)]);
+stops.count=numel(points);
+% Simulink lookup tables require two breakpoints even on a non-stop trip.
+if stops.count==1,points=[points;points];end
+stops.index=(1:numel(points))';
+stops.position=road.m_Way(points);
+stops.duration=road.s_StopTime(points);
+stops.ticks=ceil(stops.duration/sMP.dt-1e-9);
+stops.tolerance=0.04; % m before the station to request the final brake
+stops.launch=0.35; % m/s to leave a stationary waypoint
+sMP.bdry.env.stops=stops;
 t = sMP.route(:,1);
+sMP.simStopTime=t(end);
+if sMP.distanceMode
+    % A stalled or depleted vehicle must not run indefinitely.
+    sMP.simStopTime=ceil((2*t(end)+300)/sMP.dt)*sMP.dt;
+end
 assert(numel(t)>=2 && t(1)==0 && all(diff(t)>0) && all(sMP.route(:,2)>=0),'Route time must increase from zero and speed must be nonnegative.')
 assert(abs(t(end)/sMP.dt-round(t(end)/sMP.dt))<1e-6,'End time must be a multiple of dt.')
 end

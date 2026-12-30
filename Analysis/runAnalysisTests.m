@@ -17,6 +17,14 @@ assert(z.net==-3 && z.draw==0 && z.returned==3)
 [a,b,len]=evSegments((0:5)',[true false true true true false],2);
 assert(a==3 && b==5 && len==3)
 cfg=jsondecode(fileread(fullfile(root,'Config','analysis.json')));
+% A missed first stop must not take the next stop's measured position.
+plan.route=[(0:8)' [0;3.6;0;0;3.6;3.6;0;0;0]];
+plan.logDt=1;
+obs.sec=(0:8)';obs.mec_veh_transVel=[0;1;1;1;1;1;0;0;0];
+obs.mec_veh_transPos=[0;0;1;2;3;4;5;5;5];
+review=evStopReview(obs,plan,cfg);
+assert(review.planned==2 && review.observed==1 && strcmp(review.rows{1,end},'Missed'))
+assert(review.rows{2,3}==5 && review.rows{2,6}==2 && review.rows{2,8}==2)
 targetFile=fullfile(root,'Config','EngineeringTargets.xlsx');
 defaults=evTargets(targetFile);
 assert(numel(fieldnames(defaults))==8)
@@ -53,6 +61,28 @@ assert(contains(html,'missing.mat') && contains(html,'Terminal energy waterfall'
 for i=1:numel(inputs)
     x=load(inputs{i},'logout','sMP');L=x.logout;k=runs{i}.k;
     P=x.sMP;
+    review=runs{i}.stopReview;
+    assert(strcmp(review.mode,evRouteMode(P)))
+    for row=1:review.planned
+        vals=cell2mat(review.rows(row,2:9));
+        if isnan(vals(2)),continue,end
+        assert(abs(vals(2)-vals(1)-vals(3))<1e-8 && abs(vals(5)-vals(4)-vals(6))<1e-8)
+        assert(vals(7)>=0 && vals(7)<=vals(5)+1e-8)
+    end
+    if isfield(P,'distanceMode') && P.distanceMode
+        road=P.bdry.env.road;
+        station=min(L.mec_veh_transPos,road.m_Way(end));
+        assert(max(abs(station-L.m_Way))<1e-7 && k.sourceMismatch<1e-6)
+        assert(max(abs(interp1(road.m_Way,road.pct_Slope,station)-L.pct_Slope))<1e-6)
+        assert(all(L.mec_veh_transVel(L.s_StopTime>0)<1e-6))
+        if L.env_routeComplete(end)
+            stops=P.bdry.env.stops;
+            for id=1:stops.count
+                dwell=L.env_stopIndex==id & L.s_StopTime>0;
+                assert(abs(nnz(dwell)*P.logDt-stops.duration(id))<=P.logDt+P.dt)
+            end
+        end
+    end
     if isfield(L,'mec_veh_transVel') && isfield(P,'rollV')
         v=L.mec_veh_transVel;
         normal=P.global.mec_massVehicle_kg*P.g*cos(atan(L.env_road_slope_pct/100));

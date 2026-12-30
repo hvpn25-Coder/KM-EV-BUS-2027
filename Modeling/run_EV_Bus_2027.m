@@ -11,6 +11,10 @@ end
 t = L.sec;
 expected = floor(P.route(end,1)/P.logDt + 1e-8) + 1;
 assert(numel(t)==expected && t(1)==0 && all(abs(diff(t)-P.logDt)<1e-8),'Incomplete time log.')
+road=P.bdry.env.road;
+assert(all(abs(L.mps_SpeedRq*3.6-L.drv_v_des_kmh)<1e-8) && isequal(L.pct_Slope,L.env_road_slope_pct))
+assert(all(diff(L.m_Way)>=-1e-6) && abs(L.m_Way(end)-road.m_Way(end))<1e-5,'Scheduled distance mismatch.')
+assert(all(L.altitude_abs_startPos_m==road.altitude_abs_startPos_m) && all(L.mps_SpeedRq(L.s_StopTime>0)==0))
 for i = 1:numel(names)
     [signal,unit] = evBusSignalValue(L,P,names(i));
     assert(unit==units(i),'Unit mismatch for %s. Model %s, Excel %s.',names(i),unit,units(i))

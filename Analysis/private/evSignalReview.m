@@ -66,6 +66,22 @@ for j=1:size(raw,1)
     end
 end
 assert(idx==numel(expressions),'Incomplete signal catalogue.')
+if isfield(L,'m_Way')
+    group='Environment';
+    append('m_Way','m','Scheduled distance')
+    append('mps_SpeedRq','m/s','Requested speed')
+    append('s_StopTime','s','Scheduled dwell at active stop')
+    append('altitude_abs_startPos_m','m','Starting altitude')
+    append('pct_Slope','%','Scheduled road grade')
+    if isfield(L,'env_distanceMode')
+        append('env_distanceMode','1','Distance mode active')
+        append('env_routeComplete','1','Route complete')
+        if isfield(L,'env_stopRequest')
+            append('env_stopRequest','1','Stop requested')
+            append('env_stopIndex','1','Next stop index')
+        end
+    end
+end
 group='Drive';
 append('hvs_zfCetrax_gbxIn_torque','Nm','Gearbox input torque')
 append('hvs_zfCetrax_gbxIn_rotSpeed','rad/s','Gearbox input speed')

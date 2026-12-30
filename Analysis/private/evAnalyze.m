@@ -64,7 +64,9 @@ for motor=1:2
     end
 end
 R.route=evRoute(P,modelDir);
+R.stopReview=evStopReview(L,P,c);
 R.parameters=rmfield(P,'route');
+if isfield(R.parameters,'bdry'),R.parameters=rmfield(R.parameters,'bdry');end
 B=P.phys.eess;G=P.global;A=P.phys.mec.axle2;
 mass=G.mec_massVehicle_kg;radius=G.mec_rWheelDriven*.001;ratio=G.mec_iDiffAxle;
 packs=B.HVBA_n;ah=P.ctrl.bms.BMS_EOL_LimCellCpAh*packs*B.bat_soh/100;
@@ -77,6 +79,11 @@ S.time=t;S.km=(L.mec_veh_transPos-L.mec_veh_transPos(1))/1000;
 assert(all(diff(S.km)>=-1e-8),'Reversing or non-monotonic position is unsupported.')
 v=L.mec_veh_transVel;S.speed=v*3.6;S.target=L.drv_v_des_kmh;S.error=S.target-S.speed;
 S.grade=L.env_road_slope_pct;S.ambient=L.env_Temperature;
+if isfield(P,'distanceMode') && P.distanceMode
+    S.stopRequest=L.env_stopRequest;
+    S.dwell=L.s_StopTime;
+    R.route.completed=logical(L.env_routeComplete(end));
+end
 S.accel=L.mec_veh_transAcc;S.jerk=gradient(S.accel,t);
 S.pedal=L.drv_Accpdl_pos*100;S.brake=L.drv_Brkpdl_pos*100;
 S.current=L.eess_PresBatCur;S.voltage=L.eess_PresBatVolt;S.soc=L.HVB_SOC_Actl;
@@ -143,6 +150,7 @@ S.dcCapture=max(-S.dc,0);
 S.loss=S.motor+S.inverter+S.gearLoss+S.axle+S.heat;
 K.samples=n;K.duration=t(end)-t(1);K.km=S.km(end);K.step=median(diff(t));
 K.targetKm=trapz(P.route(:,1),P.route(:,2))/3600;
+if isfield(S,'stopRequest'),K.targetKm=P.bdry.env.road.m_Way(end)/1000;end
 K.distanceError=1000*(K.targetKm-K.km);K.completion=pct(K.km,K.targetKm);
 K.avg=3600*K.km/K.duration;K.peak=max(S.speed);
 K.ambientMin=min(S.ambient);K.ambientMax=max(S.ambient);
