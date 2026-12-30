@@ -7,7 +7,7 @@ if nargin==0 || isempty(data)
     other = readcell(file,'Sheet','Other Parameters','Range','C6:D500');
     data = [fields; other];
 end
-keys = {'sMP.global.mec_massVehicle_kg','sMP.global.mec_rWheelDriven*0.001','sMP.phys.mec.wheel1.fRollCoeff','sMP.phys.mec.aero.aeroCDA_m2','rho','g','rollV','kp','ki','iMax','brake','sMP.global.mec_iDiffAxle','shift1','shift2','loadOn','loadOff','loadTau','shiftHys','shiftRPM','driveKW','regenKW','sMP.phys.eess.HVBA_n','sMP.phys.eess.bat_soh','sMP.ctrl.bms.BMS_EOL_LimCellCpAh','sMP.phys.eess.SOC_init','sMP.phys.eess.Temp_init','heatCap','cool','auxKW','dt','logDt'};
+keys = {'sMP.global.mec_massVehicle_kg','sMP.global.mec_rWheelDriven*0.001','sMP.phys.mec.wheel1.fRollCoeff','sMP.phys.mec.aero.aeroCDA_m2','rho','g','rollV','kp','ki','iMax','brake','sMP.global.mec_iDiffAxle','shift1','shift2','loadOn','loadOff','loadTau','shiftHys','shiftRPM','driveKW','regenKW','sMP.phys.eess.HVBA_n','sMP.phys.eess.bat_soh','sMP.ctrl.bms.BMS_EOL_LimCellCpAh','sMP.phys.eess.SOC_init','sMP.phys.eess.Temp_init','heatCap','cool','auxKW','brcPwrLim','dt','logDt'};
 sMP = struct;
 ratios = readLiteral(data,'sMP.ctrl.cpc.dep.iT');
 assert(isequal(size(ratios),[1 3]) && all(ratios>0) && ratios(1)<=10 && all(diff(ratios)<0), ...
@@ -19,7 +19,7 @@ for j = 1:numel(keys)
     assert(isscalar(row),'Missing or duplicate Parameter key %s',name)
     x = data{row,2};
     validateattributes(x,{'numeric'},{'scalar','finite','real'},'Parameter',name)
-    if ~ismember(name,{'sMP.phys.eess.Temp_init','sMP.phys.eess.SOC_init','sMP.phys.mec.wheel1.fRollCoeff','sMP.phys.mec.aero.aeroCDA_m2','ki','cool','auxKW','regenKW'})
+    if ~ismember(name,{'sMP.phys.eess.Temp_init','sMP.phys.eess.SOC_init','sMP.phys.mec.wheel1.fRollCoeff','sMP.phys.mec.aero.aeroCDA_m2','ki','cool','auxKW','brcPwrLim','regenKW'})
         assert(x>0,'%s must be positive.',name)
     elseif ~strcmp(name,'sMP.phys.eess.Temp_init')
         assert(x>=0,'%s must be nonnegative.',name)

@@ -9,6 +9,12 @@ Set MATLAB’s current folder to `Modeling` and run `run_EV_Bus_2027`. The scrip
 
 Simulink can recreate `slprj/` and `*.slxc` during normal use. Git ignores these cache files.
 
+## Brake resistor
+
+Set `brcPwrLim` in kW on Other Parameters or in the Brake resistor tab. Zero disables the resistor. The controller adds this rating to the available electrical braking power while retaining the motor limits. Generated DC power supplies auxiliaries first and charges the battery up to the BMS limit. The resistor absorbs the surplus up to its rating. Pneumatic brakes cover unmet wheel braking demand.
+
+`logout.hvs_BRC_ACT_PowerCh1_kW` is positive dissipated power sampled every 0.1 s. Integrate it over seconds and divide by 3600 for heat in kWh. The rating is continuous with no thermal derating.
+
 ## Signal names and units
 
 Grade resistance uses `logout.mec_veh_FiGradeRes_info` in newtons, positive uphill and negative downhill.

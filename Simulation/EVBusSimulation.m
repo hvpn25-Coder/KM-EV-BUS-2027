@@ -8,10 +8,10 @@ previousPath = path;
 restore = onCleanup(@()path(previousPath));
 addpath(modelDir)
 names = ["Time","Environment","Driver","CPC","Electric Drive","Brakes", ...
-    "Mechanical","Battery","BMS","Auxiliary"];
+    "Mechanical","Battery","BMS","Auxiliary","Brake resistor"];
 headers = ["Time","Environment System","Driver System","Common Powertrain Controller System", ...
     "Electric Drive System","Pneumatic Brake System","Mechanical Dynamic System", ...
-    "Battery System","Battery Management System","Auxiliary System"];
+    "Battery System","Battery Management System","Auxiliary System","Brake Resistor"];
 rows = cell(0,5);
 groups = [];
 for sheet = ["sMP Parameters","Other Parameters"]

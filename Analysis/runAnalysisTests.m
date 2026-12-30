@@ -52,6 +52,13 @@ assert(contains(html,['"targets":' jsonencode(defaults)]))
 assert(contains(html,'missing.mat') && contains(html,'Terminal energy waterfall') && ~contains(html,'/*DATA*/'))
 for i=1:numel(inputs)
     x=load(inputs{i},'logout');L=x.logout;k=runs{i}.k;
+    if isfield(L,'hvs_BRC_ACT_PowerCh1_kW')
+        dump=L.hvs_BRC_ACT_PowerCh1_kW;
+        assert(abs(trapz(L.sec,dump)/3600-k.resistor)<1e-7 && max(dump)==k.peakResistor)
+        assert(all(dump>=0 & dump<=runs{i}.parameters.brcPwrLim))
+    else
+        assert(k.resistor==0 && k.peakResistor==0)
+    end
     power=-double(L.eess_PresBatCur(:)).*double(L.eess_PresBatVolt(:));
     energy=sum(diff(double(L.sec(:))).*(power(1:end-1)+power(2:end)))/7200000;
     if isfield(L,'mec_veh_transPos'),pos=L.mec_veh_transPos;else,pos=L.mec_veh_transpos;end

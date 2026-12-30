@@ -84,6 +84,12 @@ S.temp=L.HVB_AvgCellTemp;S.ocv=L.HVB_PackOCV_V;S.resistance=L.HVB_PackResistance
 S.charge=L.HVB_MaxChrgCurr;S.discharge=L.HVB_MaxDischrgCurr;
 S.battery=-S.current.*S.voltage/1000;S.heat=packs*L.HVB_PackLoss_W/1000;
 S.aux=L.hvs_dcLink_aux_current.*S.voltage/1000;
+S.resistor=zeros(n,1);
+if isfield(L,'hvs_BRC_ACT_PowerCh1_kW')
+    S.resistor=L.hvs_BRC_ACT_PowerCh1_kW;
+elseif isfield(P,'brcPwrLim')
+    error('Missing brake resistor signal logout.hvs_BRC_ACT_PowerCh1_kW.')
+end
 S.chargeMargin=S.charge-S.current;S.driveMargin=S.current-S.discharge;
 S.chargeKW=S.charge.*S.voltage/1000;S.driveKW=-S.discharge.*S.voltage/1000;
 S.cRate=abs(S.current)/ah;
@@ -123,12 +129,12 @@ S.forceError=S.wheelN-S.required;
 availableTorque=(S.upper-1000*evGearLoss(P,S.rpm,S.upper,S.gear)./max(w,1e-6)).*S.ratio;
 S.available=(availableTorque*ratio-axleLoss(A,availableTorque,S.outRPM))/radius;
 S.forceMargin=S.available-S.required;
-S.dcError=S.battery-S.aux-S.dc;
+S.dcError=S.battery-S.aux-S.resistor-S.dc;
 S.driveError=S.dc-S.motor-S.inverter-S.shaft;
 S.axleError=S.gearPower-S.axle-S.wheel;
 S.net=cumtrapz(t,S.battery)/3600;
 S.kinetic=mass*(v.^2-v(1)^2)/7.2e6;
-S.residual=S.net-cumtrapz(t,S.aux+S.motor+S.inverter+S.gearLoss+S.axle+S.friction+S.drag+S.rolling+S.climb)/3600-S.kinetic;
+S.residual=S.net-cumtrapz(t,S.aux+S.resistor+S.motor+S.inverter+S.gearLoss+S.axle+S.friction+S.drag+S.rolling+S.climb)/3600-S.kinetic;
 S.altitude=cumtrapz(t,S.gradeN.*v)/(mass*P.g);
 S.sag=S.ocv-S.voltage;
 S.thermalOut=packs*P.cool*(S.temp-S.ambient)/1000;
@@ -167,6 +173,7 @@ K.maxDrive=max(S.shaft);K.maxRecovery=max(-S.shaft);
 K.maxTorque=max(S.torque);K.minTorque=min(S.torque);K.rmsTorque=rmsv(S.torque);
 K.rmsPower=rmsv(S.shaft);K.maxRPM=max(S.rpm);
 K.peakMotorLoss=max(S.motor);K.peakInvLoss=max(S.inverter);K.peakAxleLoss=max(S.axle);
+K.resistor=E(S.resistor);K.peakResistor=max(S.resistor);K.resistorTime=sec(S.resistor>1e-6);
 K.peakHeat=max(S.heat);K.peakAux=max(S.aux);K.meanAux=E(S.aux)*3600/K.duration;
 K.peakTorqueUse=100*max(max(S.torque./max(S.motorMax,eps),-S.torque./max(-S.motorMin,eps)));
 K.peakPowerUse=100*max(S.shaft)/(2*P.driveKW);

@@ -108,7 +108,11 @@ for k = 1:2
     assert(all(abs(expected-power)<1e-6),'Motor DC power mismatch.')
     dc = dc+power;
 end
-assert(all(abs(dc+(I+L.hvs_dcLink_aux_current).*L.eess_PresBatVolt/1000)<1e-6),'DC link power imbalance.')
+dumpKW=L.hvs_BRC_ACT_PowerCh1_kW;
+acceptedKW=(L.HVB_MaxChrgCurr+L.hvs_dcLink_aux_current).*L.eess_PresBatVolt/1000;
+assert(all(abs(dumpKW-min(P.brcPwrLim,max(0,-dc-acceptedKW)))<1e-6),'Brake resistor allocation mismatch.')
+assert(all(abs(dc+dumpKW+(I+L.hvs_dcLink_aux_current).*L.eess_PresBatVolt/1000)<1e-6),'DC link power imbalance.')
+fprintf('Brake resistor %.4f kWh. Peak %.3f kW.\n',trapz(t,dumpKW)/3600,max(dumpKW))
 assert(all(L.ENM_RecupPwrLim_Cval>=0 & L.ENM_TracPwrLim_Cval>=0),'Invalid power magnitude.')
 gearRPM = L.hvs_zfCetrax_gbxOut_rotSpeed*30/pi;
 gear = L.hvs_zfCetrax_gbx_gearAct;
