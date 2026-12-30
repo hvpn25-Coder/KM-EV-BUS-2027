@@ -238,7 +238,7 @@ function methods(){return box('Reproduction record',table(['Property','Source'],
 function render(){
  r=R[selection];k=r.k;P=r.parameters;T=r.trace;charts=[];domain=null;
  T.auxCurrent=T.aux.map((v,i)=>v*1000/T.voltage[i]);
- $('#report').innerHTML=section(0,overview())+section(1,config())+section(2,route())+section(3,economy())+section(4,ledger())+components()+section(14,diagnostics())+section(15,sensitivity())+section(16,comparison())+section(17,actions())+section(18,quality())+section(19,methods());
+ $('#report').innerHTML=section(0,overview())+section(1,config())+section(2,route())+section(3,economy())+section(4,ledger())+components()+section(14,diagnostics())+section(15,sensitivity())+section(16,comparison())+section(17,actions())+section(18,quality())+section(19,nativePanel('Vehicle')+methods());
  if($('#bins')){let b=$('#bins');b.onchange=()=>$('#distribution').innerHTML=binTable(Object.values(r.bins)[+b.value]);b.onchange()}
  document.querySelectorAll('.targetGrid td').forEach(td=>td.dataset.status=td.textContent);
  paintMap(1,[3,4,6,7]);paintMap(2,[5,8]);paintMap(3,[0,1]);paintMap(4,[2]);paintMap(5,[9]);
@@ -287,15 +287,19 @@ function targetPanel(actual){
  note('Source: EngineeringTargets.xlsx, Targets sheet.'+(overrides.length?' Temporary overrides for '+overrides.join(', ')+'.':'')+' Blank targets remain unclassified.');
 }
 
+function nativeSeries(row){
+ const expr=row[2],key=expr.match(/logout\.(\w+)/)?.[1];
+ return r.native[expr==='logout.'+key?key:'Excel_'+key];
+}
 function nativePanel(group){
- const rows=unpack(r.signalRows,7).filter(a=>a[0]===group);
- const available=rows.filter(a=>r.native[a[2].slice(7)]);
+ const rows=unpack(r.signalRows,7).filter(a=>group==='Vehicle'?!['Drive','Battery'].includes(a[0]):a[0]===group);
+ const available=rows.filter(a=>nativeSeries(a));
  if(!available.length)return note('No native signals available for this subsystem.');
  const choice=available[0],id='native'+group;
- const hint=group==='Battery'?'Current and terminal power are positive while charging. The consumption plots reverse the power sign to show discharge as positive. Total battery heat and per-pack loss use separate channels.':'DC power is positive in traction. The two installed motors share the load. Channels for motors 3 and 4 are reserved. Motor losses exclude inverter losses.';
- return box('Logged signals in original units',note(hint)+'<div class="nativePicker">'+select(id,available.map(a=>a[2]+' ('+a[3]+')'))+
- chart([r.native[choice[2].slice(7)]],[choice[1]],choice[3],{nativeGroup:group,available})+'</div>'+
- details('Signal names, units and full-run ranges',table(['Measure','Signal','Unit','Minimum','Maximum','Source'],rows.map(a=>a.slice(1)),'left')));
+ const hint=group==='Vehicle'?'Calculated rows apply workbook expressions to saved signals. Drive and battery channels are in their respective sections.':group==='Battery'?'Current and terminal power are positive while charging. The consumption plots reverse the power sign to show discharge as positive. Total battery heat and per-pack loss use separate channels.':'DC power is positive in traction. The two installed motors share the load. Channels for motors 3 and 4 are reserved. Motor losses exclude inverter losses.';
+ return box(group==='Vehicle'?'Vehicle signals by subsystem':'Signals and workbook calculations',note(hint)+'<div class="nativePicker">'+select(id,available.map(a=>a[0]+' · '+(a[2].length>75?a[1]:a[2])+' ('+a[3]+')'))+
+ chart([nativeSeries(choice)],[choice[1]],choice[3],{nativeGroup:group,available})+'</div>'+
+ details('Signal names, units and full-run ranges',table(['System','Measure','Signal or expression','Unit','Minimum','Maximum','Source'],rows,'left')));
 }
 function bindNative(){
  for(const o of charts.filter(x=>x.nativeGroup)){
@@ -303,7 +307,7 @@ function bindNative(){
   if(!pick)continue;
   pick.onchange=()=>{
    const row=o.available[+pick.value];
-   o.keys=[r.native[row[2].slice(7)]];o.labels=[row[1]];o.u=row[3];
+   o.keys=[nativeSeries(row)];o.labels=[row[1]];o.u=row[3];
    const legend=pick.parentNode.querySelector('.legend');
    legend.querySelector('b').textContent=row[1];legend.querySelector('span').textContent=o.u;
    o.el.setAttribute('aria-label',row[1]+' in '+o.u);draw(o);

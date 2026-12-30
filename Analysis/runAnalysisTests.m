@@ -98,8 +98,22 @@ for i=1:numel(inputs)
     assert(abs(k.gearPeak-max(speed))<1e-8)
     if isfile(fullfile(model,'EV_Bus_2027_Model_Info.xlsx'))
         raw=runs{i}.native;
+        if isfield(L,'eess_BatHW_P_SysPwr')
+            rows=runs{i}.signalRows;
+            unit=rows{strcmp(rows(:,3),'logout.eess_BatHW_P_SysPwr'),4};
+            assert(ismember(string(unit),["W","kW"]))
+            scale=1+999*strcmp(unit,'kW');
+            assert(max(abs(L.eess_BatHW_P_SysPwr(:)*scale+power))<1e-6)
+        end
         [found,ix]=ismember(runs{i}.trace.time,round(L.sec(:),6));
         assert(all(found) && max(abs(raw.hvs_zfCetrax_gbxOut_rotSpeed-speed(ix)))<1e-7)
+        assert(max(abs(raw.Excel_drv_Accpdl_pos-100*L.drv_Accpdl_pos(ix)))<1e-7)
+        assert(max(abs(raw.Excel_drv_Brkpdl_pos-100*L.drv_Brkpdl_pos(ix)))<1e-7)
+        assert(max(abs(raw.Excel_ENM_RecupPwrLim_Cval+L.ENM_RecupPwrLim_Cval(ix)))<1e-7)
+        if isfield(L,'pne_brk_Axle1_BrakingPower') && isfield(L,'mec_veh_transVel')
+            assert(max(abs(raw.Excel_pne_brk_Axle1_BrakingPower-brakePower(ix)))<1e-7)
+            assert(max(abs(raw.Excel_pne_brk_Axle1_left_torque.*L.mec_veh_transVel(ix)/1000-brakePower(ix)))<1e-6)
+        end
         if isfield(L,'hvs_zfCetrax_gbx_pwrLoss_info')
             assert(max(abs(raw.hvs_zfCetrax_gbx_pwrLoss_info-L.hvs_zfCetrax_gbx_pwrLoss_info(ix)))<1e-7)
         elseif isfield(L,'hvs_zfCetrax_gbx_PwrLoss_info')

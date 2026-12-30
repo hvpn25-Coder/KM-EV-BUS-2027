@@ -4,7 +4,7 @@ sim('EV_Bus_2027');
 reviewBusRun(logout,sMP);
 
 function reviewBusRun(L,P)
-[names,aliases,scales] = evBusSignals();
+[names,aliases,scales,units] = evBusSignals();
 for j = 1:size(aliases,1)
     assert(isequal(L.(aliases{j,1})*scales(j),L.(aliases{j,2})),'Signal aliases differ for %s.',aliases{j,1})
 end
@@ -12,7 +12,8 @@ t = L.sec;
 expected = floor(P.route(end,1)/P.logDt + 1e-8) + 1;
 assert(numel(t)==expected && t(1)==0 && all(abs(diff(t)-P.logDt)<1e-8),'Incomplete time log.')
 for i = 1:numel(names)
-    signal = evaluateSignal(L,P,names(i));
+    [signal,unit] = evBusSignalValue(L,P,names(i));
+    assert(unit==units(i),'Unit mismatch for %s. Model %s, Excel %s.',names(i),unit,units(i))
     assert(isequal(size(signal),size(t)) && all(isfinite(signal)),'Invalid data for %s',names(i))
     if contains(names(i),'pne_brk_Axle1_left_torque')
         friction = signal;
@@ -40,6 +41,7 @@ for k=3:4
     end
 end
 assert(all(abs(L.HVB_Pwr_Cval-I.*L.eess_PresBatVolt/1000)<1e-8),'Terminal power mismatch.')
+assert(all(abs(L.eess_BatHW_P_SysPwr-I.*L.eess_PresBatVolt)<1e-6),'Battery system power must be in watts.')
 assert(all(L.eess_wasteHeat_power>=0 & abs(L.eess_wasteHeat_power- ...
     battery.HVBA_n*L.HVB_PackLoss_W/1000)<1e-8),'Total battery heat mismatch.')
 usableAh = P.ctrl.bms.BMS_EOL_LimCellCpAh*battery.HVBA_n*(battery.bat_soh/100);
@@ -202,51 +204,6 @@ ylabel('SOC (%)'); xlabel('Time (h)')
 ax = findall(gcf,'Type','axes');
 set(ax,'XLim',[0 t(end)],'YGrid','on','Box','off')
 linkaxes(ax,'x')
-end
-
-function signal = evaluateSignal(L,P,expression)
-% Interpret only the operations used by the Signals sheet.
-expr = regexprep(char(expression),'\s','');
-suffix = ')/(sMP.global.mec_rWheelDriven*0.001)';
-isBrakeForce = startsWith(expr,'(') && endsWith(expr,[suffix '*(-1)']);
-isRollingForce = startsWith(expr,'(') && endsWith(expr,suffix);
-if isBrakeForce || isRollingForce
-    if isBrakeForce
-        suffix = [suffix '*(-1)'];
-    end
-    expr = expr(2:end-numel(suffix));
-end
-terms = strsplit(expr,'+');
-signal = 0;
-for k = 1:numel(terms)
-    token = regexp(terms{k},'^logout\.([A-Za-z]\w*)(.*)$','tokens','once');
-    assert(~isempty(token) && isfield(L,token{1}),'Unknown signal in %s',expression)
-    value = L.(token{1});
-    switch token{2}
-        case ''
-            % The raw signal already uses the requested units.
-        case '*100'
-            value = value*100;
-        case '*(-1)'
-            value = -value;
-        case '*30/pi'
-            value = value*30/pi;
-        case '*sMP.global.mec_massVehicle_kg'
-            value = value*P.global.mec_massVehicle_kg;
-        case '*3.6'
-            value = value*3.6;
-        case '/1000'
-            value = value/1000;
-        otherwise
-            error('Unsupported signal expression %s',expression)
-    end
-    signal = signal + value;
-end
-if isBrakeForce
-    signal = -signal/(P.global.mec_rWheelDriven*0.001);
-elseif isRollingForce
-    signal = signal/(P.global.mec_rWheelDriven*0.001);
-end
 end
 
 function result = lookupLimit(bms,prefix,L)

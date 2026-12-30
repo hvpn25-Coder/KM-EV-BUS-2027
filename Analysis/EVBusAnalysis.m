@@ -23,7 +23,7 @@ list=uitable(cg,'Tag','RunList','ColumnName',{'Include','MAT file','Size (MB)','
     'ColumnEditable',[true false false false],'ColumnFormat',{'logical','char','numeric','char'}, ...
     'ColumnWidth',{75,'3x',95,'2x'},'RowName',{},'CellEditCallback',@changed);
 uilabel(cg,'Text','Vehicle settings come from saved sMP. Engineering targets come from Excel.');
-preview=uitab(tabs,'Title','Drive and battery signals','Tag','SignalPreview');
+preview=uitab(tabs,'Title','Signal review','Tag','SignalPreview');
 pg=uigridlayout(preview,[2 1],'RowHeight',{32,'1x'});
 toolbar=uigridlayout(pg,[1 3],'ColumnWidth',{165,'1x',125},'Padding',[0 0 0 0]);
 filter=uidropdown(toolbar,'Items',{'Electric drive','Battery'},'Tag','SignalGroup','ValueChangedFcn',@showSignals);
@@ -106,8 +106,13 @@ fig.Visible='on';
         if isempty(paths),caption.Text='Select a reference simulation.';return,end
         try
             caption.Text='Reading the reference log...';drawnow limitrate nocallbacks
-            saved=load(paths{baseline.Value},'logout');
-            previewRows=evSignalReview(saved.logout,fullfile(fileparts(root),'Modeling'),[]);
+            saved=load(paths{baseline.Value},'logout','sMP');
+            previewRows=evSignalReview(saved.logout,fullfile(fileparts(root),'Modeling'),[],saved.sMP);
+            groups=unique(previewRows(:,1),'stable');
+            if ~isempty(groups)
+                groups(strcmp(groups,'Drive'))={'Electric drive'};
+                filter.Items=groups;
+            end
             showSignals()
         catch err
             caption.Text=err.message;caption.Tooltip=err.message;
@@ -120,8 +125,9 @@ fig.Visible='on';
         gearGrid.ColumnName=cellstr(compose('%g',gearData.gbx.inputTorque_Nm(:)));
     end
     function showSignals(varargin)
-        groups={'Drive','Battery'};
-        mask=strcmp(previewRows(:,1),groups{find(strcmp(filter.Items,filter.Value),1)});
+        group=filter.Value;
+        if strcmp(group,'Electric drive'),group='Drive';end
+        mask=strcmp(previewRows(:,1),group);
         signalTable.Data=previewRows(mask,2:7);
         caption.Text=sprintf('Reference run    %d signals    |    %d legacy names or units    |    %d unavailable', ...
             nnz(mask),nnz(startsWith(previewRows(mask,7),'Legacy')),nnz(strcmp(previewRows(mask,7),'Unavailable')));

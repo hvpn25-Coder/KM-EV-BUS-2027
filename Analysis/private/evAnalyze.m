@@ -97,9 +97,10 @@ S.util=100*max(S.current./max(S.charge,eps),-S.current./max(-S.discharge,eps));
 S.gear=L.hvs_zfCetrax_gbx_gearAct;S.ratio=L.hvs_zfCetrax_gbx_gearRatio;
 S.rpm=L.hvs_EMD1_ACT_Motorspeed;w=S.rpm*pi/30;
 S.request=L.CmdTrq_Req_PTIce1;S.upper=L.MaxAvlEmot1Trq_Cval;S.lower=L.MinAvlEmot1Trq_Cval;
-S.cpcDrive=L.ENM_TracPwrLim_Cval;S.cpcRegen=L.ENM_RecupPwrLim_Cval;
+S.cpcDrive=L.ENM_TracPwrLim_Cval;S.cpcRegen=-L.ENM_RecupPwrLim_Cval;
 S.torque=L.hvs_EMD1_ACT_Torque_Nm+L.hvs_EMD2_ACT_Torque_Nm;
-S.motorMax=2*L.hvs_zfCetrax_em1_trqPotential_max;S.motorMin=2*L.hvs_zfCetrax_em1_trqPotential_min;
+S.motorMax=L.hvs_zfCetrax_em1_trqPotential_max+L.hvs_zfCetrax_em2_trqPotential_max;
+S.motorMin=L.hvs_zfCetrax_em1_trqPotential_min+L.hvs_zfCetrax_em2_trqPotential_min;
 S.reserve=S.upper-S.torque;S.powerReserve=S.reserve.*w/1000;
 S.shaft=S.torque.*w/1000;
 S.dc=L.hvs_EMD1_DC_kW+L.hvs_EMD2_DC_kW;
@@ -233,7 +234,12 @@ if isfield(L,'hvs_EMD1_ACT_DcLinkPower')
 elseif isfield(L,'eess_BatHW_P_SysLossPwr')
     R.notes{end+1}='Legacy log. Battery SysLossPwr is in kW in this run.';
 end
-checks={'HVB_Pwr_Cval',-S.battery;'eess_BatHW_P_SysPwr',-S.battery; ...
+systemPower=-1000*S.battery;
+if evLegacyBatteryPower(L)
+    systemPower=-S.battery;
+    R.notes{end+1}='Legacy log. Battery SysPwr is in kW in this run.';
+end
+checks={'HVB_Pwr_Cval',-S.battery;'eess_BatHW_P_SysPwr',systemPower; ...
     'HVB_Curr_Cval',S.current;'eess_average_Temperature',S.temp; ...
     'eess_wasteHeat_power',S.heat;'eess_BatHW_P_SysLossPwr',heatAlias};
 for j=1:size(checks,1)
@@ -255,7 +261,7 @@ S.eta(tr)=100*S.shaft(tr)./S.dc(tr);S.eta(re)=100*S.dc(re)./S.shaft(re);
 K.lowEfficiency=sec(S.eta<c.lowEfficiencyPct);
 [R,ix]=evDetail(R,S,P,c,K);
 try
-    [R.signalRows,R.native]=evSignalReview(rawLog,modelDir,ix);
+    [R.signalRows,R.native]=evSignalReview(rawLog,modelDir,ix,P);
 catch err
     R.signalRows={};R.native=struct;
     R.notes{end+1}=['Signal catalogue unavailable. ' err.message];

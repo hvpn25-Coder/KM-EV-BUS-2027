@@ -23,7 +23,7 @@ Mechanical logs use `logout.mec_veh_transVel` in m/s and `logout.mec_veh_transPo
 
 In the Signals sheet, list the existing field first and separate plain logout names with commas. Column D can supply one common unit or one unit per name in the same order. The model and Simulation GUI both use evBusLog. Equal units retain equal samples. Motor speeds use RPM and the rotSpeed aliases use rad/s. Gearbox output speed is in rad/s.
 
-Battery current (A) and terminal power (kW) are positive during charge. Total battery heat is in kW for `eess_wasteHeat_power` and W for `eess_BatHW_P_SysLossPwr`. The latter used kW in logs predating the drive DC-link channels. `HVB_PackLoss_W` is for one pack.
+Battery current (A) and terminal power are positive during charge. Signals row 69 logs terminal power in kW for `HVB_Pwr_Cval` and W for `eess_BatHW_P_SysPwr`. Earlier logs used kW for both. Total battery heat is in kW for `eess_wasteHeat_power` and W for `eess_BatHW_P_SysLossPwr`. The latter used kW in logs predating the drive DC-link channels. `HVB_PackLoss_W` is for one pack.
 
 The two installed motors split torque and power equally. Each motor logs signed DC power in W and DC input current in A, positive for driving. The em1 and em2 pwrLoss channels contain motor losses alone in kW. Inverter, gearbox and final drive losses remain separate. Reserved motor 3 and 4 power, speed and torque channels read zero.
 

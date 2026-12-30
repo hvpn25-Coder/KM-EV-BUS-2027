@@ -1,40 +1,71 @@
-function [rows,series]=evSignalReview(L,modelDir,ix)
-% Each workbook alias has its own native display unit. Keep the saved log intact.
+function [rows,series]=evSignalReview(L,modelDir,ix,P)
+% Workbook expressions use the parameters saved with this run.
 rows=cell(0,7);series=struct;
 book=fullfile(modelDir,'EV_Bus_2027_Model_Info.xlsx');
 if ~isfile(book),return,end
-raw=readcell(book,'Sheet','Signals','Range','B2:D200','UseExcel',false);
-group='';
+oldPath=path;restore=onCleanup(@()path(oldPath)); %#ok<NASGU>
+addpath(modelDir)
+[expressions,~,~,units,raw]=evBusSignals();
+headers={'Time','ENVIRONMENT System','DRIVER System','Common Powertrain Controller System', ...
+    'Electric Drive System','Pnuematic Brake System','Mechanical Dynamic System','Battery System', ...
+    'Battery Management System','Auxilary System','Battery pack maps','BMS limits per pack','Brake Resistor'};
+groups={'Time','Environment','Driver','CPC','Drive','Brakes','Mechanical','Battery','BMS','Auxiliary','Battery pack','BMS per pack','Brake resistor'};
+group='';idx=0;
 for j=1:size(raw,1)
     label=raw{j,1};entry=raw{j,2};
-    if ~ischar(label),continue,end
-    if ~ischar(entry)||~startsWith(strtrim(entry),'logout.')
-        group='';
-        if strcmpi(strtrim(label),'Electric Drive System'),group='Drive';end
-        if strcmpi(strtrim(label),'Battery System'),group='Battery';end
+    if ~ischar(entry)
+        if ischar(label)
+            k=find(strcmpi(strtrim(label),headers),1);
+            if isempty(k),group=strtrim(label);else,group=groups{k};end
+        end
         continue
     end
-    if isempty(group),continue,end
-    label=strrep(label,'Tranmission','Transmission');
-    names=strtrim(split(string(entry),','));
-    units="1";
-    if ischar(raw{j,3}),units=strtrim(split(string(raw{j,3}),','));end
-    if isscalar(units),units=repmat(units,numel(names),1);end
-    assert(numel(units)==numel(names),'Check units in Signals!D%d.',j+1)
-    for m=1:numel(names)
-        key=char(extractAfter(names(m),'logout.'));
-        u=char(units(m));
-        if strcmp(u,'Degree Celcius'),u='°C';elseif strcmp(u,'rad per sec'),u='rad/s';end
-        if contains(key,'+')
-            terms=split(erase(key,'logout.'),'+');
-            for p=1:numel(terms)
-                append(terms{p},u,sprintf('Motor %d %s',p,erase(label,'Electric Motor ')))
+    label=replace(label,{'Tranmission','Derised','Avaivable','Accelration','Auxilary'}, ...
+        {'Transmission','Desired','Available','Acceleration','Auxiliary'});
+    for m=1:numel(strsplit(entry,','))
+        idx=idx+1;
+        expr=char(expressions(idx));u=char(units(idx));
+        fields=regexp(expr,'(?<=logout\.)\w+','match');
+        if strcmp(expr,['logout.' fields{1}])
+            append(fields{1},u,label)
+            continue
+        end
+        state='Calculated';lo=NaN;hi=NaN;
+        data=L;
+        for f=1:numel(fields)
+            name=fields{f};
+            if isfield(data,name),continue,end
+            legacy=strrep(name,'pne_brk_','pne_brake_');
+            if isfield(L,legacy)
+                data.(name)=L.(legacy);state='Legacy calculation';
+            else
+                state='Unavailable';
             end
-        else
-            append(key,u,label)
+        end
+        if ~strcmp(state,'Unavailable')
+            x=evBusSignalValue(data,P,expr);
+            lo=min(x);hi=max(x);
+            if ~isempty(ix),series.(['Excel_' fields{1}])=round(double(x(ix(:))),8);end
+        end
+        rows(end+1,:)={group,label,expr,u,lo,hi,state}; %#ok<AGROW>
+        for f=1:numel(fields)
+            name=fields{f};
+            if any(strcmp(rows(:,3),['logout.' name])),continue,end
+            if contains(name,'trqPotential')
+                append(name,'Nm',sprintf('Motor %d %s',f,erase(label,'Electric Motor ')))
+            elseif endsWith(name,'BrakingPower')
+                append(name,'kW',sprintf('Axle %d brake power',f))
+            elseif startsWith(name,'pne_brk_') || contains(name,'TiLossRollRes')
+                append(name,'Nm','Wheel torque')
+            elseif startsWith(name,'drv_')
+                append(name,'1',[label ' fraction'])
+            elseif startsWith(name,'ENM_')
+                append(name,'kW','Recuperation limit magnitude')
+            end
         end
     end
 end
+assert(idx==numel(expressions),'Incomplete signal catalogue.')
 group='Drive';
 append('hvs_zfCetrax_gbxIn_torque','Nm','Gearbox input torque')
 append('hvs_zfCetrax_gbxIn_rotSpeed','rad/s','Gearbox input speed')
@@ -42,19 +73,21 @@ append('hvs_zfCetrax_gbxIn_power_kW','kW','Gearbox input power')
 append('hvs_zfCetrax_gbxOut_power_kW','kW','Gearbox output power')
 for motor=1:2
     append(sprintf('hvs_EMD%d_InverterLoss_W',motor),'W',sprintf('Motor %d inverter loss',motor))
+    append(sprintf('hvs_EMD%d_MotorLoss_W',motor),'W',sprintf('Motor %d loss',motor))
+    append(sprintf('hvs_EMD%d_DC_kW',motor),'kW',sprintf('Motor %d DC power',motor))
 end
-group='Battery';
-append('HVB_PackLoss_W','W','Joule loss per pack')
     function append(key,unit,description)
         source=key;state='Recorded';
         if ~isfield(L,key)
-            switch key
-                case 'hvs_zfCetrax_gbxOut_rotSpeed',source='hvs_zfCetrax_gbxOut_rotspeed';
-                case 'hvs_zfCetrax_gbx_pwrLoss_info',source='hvs_zfCetrax_gbx_PwrLoss_info';
-            end
+            legacy=strrep(strrep(key,'pne_brk_','pne_brake_'),'FiGradeRes','FiGradesRes');
+            old=fieldnames(L);
+            match=find(strcmpi(old,legacy),1);
+            if ~isempty(match),source=old{match};end
             state=['Legacy ' source];
         end
-        if strcmp(key,'eess_BatHW_P_SysLossPwr') && ~isfield(L,'hvs_EMD1_ACT_DcLinkPower')
+        if strcmp(key,'eess_BatHW_P_SysPwr') && evLegacyBatteryPower(L)
+            unit='kW';state='Legacy kW';
+        elseif strcmp(key,'eess_BatHW_P_SysLossPwr') && ~isfield(L,'hvs_EMD1_ACT_DcLinkPower')
             unit='kW';state='Legacy kW';
         end
         lo=NaN;hi=NaN;
