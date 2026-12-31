@@ -35,7 +35,7 @@ for j=1:size(raw,1)
         for f=1:numel(fields)
             name=fields{f};
             if isfield(data,name),continue,end
-            legacy=strrep(name,'pne_brk_','pne_brake_');
+            legacy=strrep(strrep(name,'pne_brk_','pne_brake_'),'Pdl_pos','pdl_pos');
             if isfield(L,legacy)
                 data.(name)=L.(legacy);state='Legacy calculation';
             else
@@ -66,6 +66,11 @@ for j=1:size(raw,1)
     end
 end
 assert(idx==numel(expressions),'Incomplete signal catalogue.')
+if isfield(L,'sta_CCFlag')
+    group='Driver';
+    append('sta_CCFlag','1','Cruise control active')
+    append('drv_CCSetSpeed_kmh','km/h','Cruise speed setting')
+end
 if isfield(L,'m_Way')
     group='Environment';
     append('m_Way','m','Scheduled distance')

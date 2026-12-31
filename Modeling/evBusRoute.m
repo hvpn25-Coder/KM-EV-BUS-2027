@@ -3,6 +3,14 @@ function [env,cycle,kind,context]=evBusRoute(file)
 data=load(file,'sMP');
 road=data.sMP.bdry.env.road;
 x=road.m_Way;v=road.mps_SpeedRq;stop=road.s_StopTime;grade=road.pct_Slope;
+% Legacy user routes without a cruise schedule remain driver-controlled.
+if ~isfield(road,'sta_CCFlag'),road.sta_CCFlag=zeros(size(x));end
+flag=road.sta_CCFlag;
+validateattributes(flag,{'numeric','logical'},{'real','column','finite','numel',numel(x)},file,'sta_CCFlag')
+assert(all(flag==0 | flag==1),'sta_CCFlag must contain only 0 or 1.')
+assert(~flag(end) && ~any(flag(1:end-1) & (v(1:end-1)==0 | v(2:end)==0)), ...
+    'Switch off cruise control before stops and at the destination.')
+road.sta_CCFlag=double(flag);
 for field={'m_Way','mps_SpeedRq','s_StopTime','pct_Slope'}
     validateattributes(road.(field{1}),{'double'},{'column','finite','real','numel',numel(x)},file,field{1})
 end

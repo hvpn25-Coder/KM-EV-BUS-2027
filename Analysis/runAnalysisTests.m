@@ -59,15 +59,21 @@ assert(~contains(html,'"consumption":[]'))
 assert(contains(html,['"targets":' jsonencode(defaults)]))
 assert(contains(html,'missing.mat') && contains(html,'Terminal energy waterfall') && ~contains(html,'/*DATA*/'))
 for i=1:numel(inputs)
-    x=load(inputs{i},'logout','sMP');L=x.logout;k=runs{i}.k;
+    x=load(inputs{i},'logout','sMP');L=evDriverNames(x.logout);k=runs{i}.k;
     P=x.sMP;
+    if isfield(L,'sta_CCFlag')
+        r=P.bdry.env.road;
+        flag=interp1(r.m_Way,r.sta_CCFlag,min(L.m_Way,r.m_Way(end)),'previous');
+        assert(isequal(flag,L.sta_CCFlag) && all(flag(L.s_StopTime>0)==0))
+        assert(all(L.drv_v_des_kmh(flag==1)==L.drv_CCSetSpeed_kmh(flag==1)))
+    end
     review=runs{i}.stopReview;
     assert(strcmp(review.mode,evRouteMode(P)))
     if isfield(P,'bdry') && isfield(P.bdry.env,'timedHold')
         dwell=L.s_StopTime>0;
         assert(all(abs(L.mec_veh_transVel(dwell))*3.6<=1e-6),'Vehicle creep during dwell.')
         assert(review.movingDwells==0 && review.dwellTravel<1e-6)
-        assert(all(L.env_stopRequest(dwell)==1 & L.drv_Accpdl_pos(dwell)==0))
+        assert(all(L.env_stopRequest(dwell)==1 & L.drv_AccPdl_pos(dwell)==0))
     end
     for row=1:review.planned
         vals=cell2mat(review.rows(row,2:9));
@@ -150,8 +156,8 @@ for i=1:numel(inputs)
         end
         [found,ix]=ismember(runs{i}.trace.time,round(L.sec(:),6));
         assert(all(found) && max(abs(raw.hvs_zfCetrax_gbxOut_rotSpeed-speed(ix)))<1e-7)
-        assert(max(abs(raw.Excel_drv_Accpdl_pos-100*L.drv_Accpdl_pos(ix)))<1e-7)
-        assert(max(abs(raw.Excel_drv_Brkpdl_pos-100*L.drv_Brkpdl_pos(ix)))<1e-7)
+        assert(max(abs(raw.Excel_drv_AccPdl_pos-100*L.drv_AccPdl_pos(ix)))<1e-7)
+        assert(max(abs(raw.Excel_drv_BrkPdl_pos-100*L.drv_BrkPdl_pos(ix)))<1e-7)
         assert(max(abs(raw.Excel_ENM_RecupPwrLim_Cval+L.ENM_RecupPwrLim_Cval(ix)))<1e-7)
         if isfield(L,'pne_brk_Axle1_BrakingPower') && isfield(L,'mec_veh_transVel')
             assert(max(abs(raw.Excel_pne_brk_Axle1_BrakingPower-brakePower(ix)))<1e-7)

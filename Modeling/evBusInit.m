@@ -130,6 +130,18 @@ if nargin<3,routeMode='time';end
 sMP.routeMode=validatestring(routeMode,{'time','distance'});
 sMP.distanceMode=double(strcmp(sMP.routeMode,'distance'));
 road=sMP.bdry.env.road;
+% Flat lookups keep the binary flag and the cruise entry speed constant.
+idx=(1:numel(road.m_Way))';
+cc.axis=road.m_Way;
+if ~sMP.distanceMode
+    idx=sMP.bdry.env.stationIndex;
+    cc.axis=sMP.route(:,1);
+end
+cc.flag=road.sta_CCFlag(idx);
+entry=find(diff([0;cc.flag])==1);
+start=zeros(size(idx));start(entry)=entry;
+cc.setKmh=3.6*road.mps_SpeedRq(idx(max(1,cummax(start)))).*cc.flag;
+sMP.bdry.env.cruise=cc;
 first=[true;diff(sMP.bdry.env.stationIndex)>0];
 sMP.bdry.env.ambient_C=sMP.route(first,4);
 % Each zero-speed station is visited once. The end always terminates the run.

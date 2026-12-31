@@ -188,10 +188,18 @@ if isfield(S,'stopRequest')
     reference=sqrt(interp1(road.m_Way,road.mps_SpeedRq.^2,x));
     reference=max(reference,P.bdry.env.stops.launch);
     reference(logical(S.stopRequest))=0;
-    K.sourceMismatch=max(abs(S.target-3.6*reference));
+    reference=3.6*reference;
 else
-    K.sourceMismatch=max(abs(S.target-interp1(P.route(:,1),P.route(:,2),t,'linear','extrap')));
+    reference=interp1(P.route(:,1),P.route(:,2),t,'linear','extrap');
 end
+if isfield(S,'cruise')
+    cc=P.bdry.env.cruise;
+    axisValue=t;
+    if P.distanceMode,axisValue=min(S.km*1000,cc.axis(end));end
+    setpoint=interp1(cc.axis,cc.setKmh,axisValue,'previous');
+    reference(setpoint>0)=setpoint(setpoint>0);
+end
+K.sourceMismatch=max(abs(S.target-reference));
 K.badRatio=0;
 if K.gearError==0
     ratios=P.ctrl.cpc.dep.iT(:);K.badRatio=nnz(abs(ratios(S.gear)-S.ratio)>1e-6);
@@ -207,6 +215,10 @@ end
 for j=1:numel(events)
     h=events{j}.index;
     ix=[ix max(1,h-ceil(c.eventWindowSeconds/K.step)):max(1,ceil(.2/K.step)):min(n,h+ceil(c.eventWindowSeconds/K.step)) h]; %#ok<AGROW>
+end
+if isfield(S,'cruise')
+    transitions=find(diff(S.cruise)~=0);
+    ix=[ix transitions(:)' transitions(:)'+1];
 end
 ix=unique(ix);
 for key=fieldnames(S)'

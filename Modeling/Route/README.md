@@ -17,7 +17,7 @@ Choose a drive in the Route selector in [EVBusSimulation](../../Simulation/EVBus
 
 ## Using the data
 
-Each MAT file contains only `sMP`. Its `sMP.bdry.env.road` structure has five fields.
+Each MAT file contains only `sMP`. Its `sMP.bdry.env.road` structure has six fields.
 
 | Field | Meaning |
 |---|---|
@@ -26,6 +26,19 @@ Each MAT file contains only `sMP`. Its `sMP.bdry.env.road` structure has five fi
 | `s_StopTime` | Dwell in seconds at each station, zero where there is no dwell |
 | `altitude_abs_startPos_m` | Scalar starting altitude in metres |
 | `pct_Slope` | Signed road grade in percent, positive uphill |
+| `sta_CCFlag` | 1 for active cruise control, 0 for normal driver control |
+
+Each flag applies from its station up to the next one. Use contiguous ones to hold the entry speed with the existing PI driver. Set the flag to zero before decelerating for a stop, at the stop and at the final station. The model uses actual position in distance mode and the scheduled station times in time mode. It logs the active state as `logout.sta_CCFlag` and the set speed as `logout.drv_CCSetSpeed_kmh` (zero when inactive). Older routes without the field default to inactive.
+
+Cruise sections are scenario assumptions. The three longest constant-speed stretches per selected motorway route were screened for speeds of at least 70 km/h and grades within ±3%. At least 250 m was left inactive at both ends of each stretch. Each retained section is at least 1 km long.
+
+| Route | Active distance (km) | Active sections (km from start, rounded) |
+|---|---:|---|
+| Munich–Ingolstadt | 37.794 | 4.220–23.512, 34.304–43.074, 52.845–62.576 |
+| Reims–Troyes | 80.735 | 8.741–29.872, 40.973–87.926, 88.576–101.227 |
+| Stuttgart–Hamburg | 7.600 | 19.601–23.601, 25.601–27.501, 35.802–37.502 |
+
+All eight other routes have the flag set to zero throughout.
 
 Use equal-length double column vectors except for the scalar altitude. Set speed to zero at every stop. Include at least one moving station between stops. The elapsed travel time between stations is twice their distance difference divided by the sum of their speeds. The loader repeats each stop at departure to hold zero speed during timed replay.
 

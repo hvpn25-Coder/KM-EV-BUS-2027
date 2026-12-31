@@ -6,6 +6,8 @@ logout.sec = a(:,1);
 logout.drv_v_des_kmh = a(:,2);
 logout.env_road_slope_pct = a(:,3);
 logout.env_Temperature = a(:,4);
+logout.sta_CCFlag = a(:,5);
+logout.drv_CCSetSpeed_kmh = a(:,6);
 if nargin<2,P=evalin('base','sMP');end
 road=P.bdry.env.road;
 t=logout.sec;
@@ -22,7 +24,8 @@ else
     segment=discretize(t, [P.route(1:end-1,1);inf]);
     station=P.bdry.env.stationIndex(segment);
     elapsed=t-P.route(segment,1);
-    logout.m_Way=road.m_Way(station)+elapsed.*(road.mps_SpeedRq(station)+logout.mps_SpeedRq)/2;
+    scheduled=interp1(P.route(:,1),P.route(:,2),t,'linear','extrap')/3.6;
+    logout.m_Way=road.m_Way(station)+elapsed.*(road.mps_SpeedRq(station)+scheduled)/2;
     logout.s_StopTime=road.s_StopTime(station);
     logout.s_StopTime(P.bdry.env.stationIndex(segment+1)~=station | t>=P.route(end,1))=0;
     logout.env_routeComplete=double(t>=P.route(end,1)-1e-8);
@@ -30,8 +33,8 @@ end
 logout.altitude_abs_startPos_m=repmat(road.altitude_abs_startPos_m,size(t));
 logout.pct_Slope=logout.env_road_slope_pct;
 a = channel('evDriver');
-logout.drv_Accpdl_pos = a(:,1);
-logout.drv_Brkpdl_pos = a(:,2);
+logout.drv_AccPdl_pos = a(:,1);
+logout.drv_BrkPdl_pos = a(:,2);
 if ~P.distanceMode,logout.env_stopRequest=a(:,3);end
 a = channel('evBMS');
 logout.HVB_MaxChrgCurr = a(:,1);

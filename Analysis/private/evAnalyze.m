@@ -13,6 +13,7 @@ for name=fieldnames(L)'
     L.(name{1})=double(x(:));
 end
 rawLog=L;
+L=evDriverNames(L);
 if ~ismember('HVB_AvgCellTemp',R.fields),rawLog=rmfield(rawLog,'HVB_AvgCellTemp');end
 % Keep historical MAT files readable. All energy calculations use kW.
 % Old logs also stored m/s, m and kW. Only the Excel expressions changed units.
@@ -85,7 +86,11 @@ if isfield(P,'distanceMode') && P.distanceMode
     R.route.completed=logical(L.env_routeComplete(end));
 end
 S.accel=L.mec_veh_transAcc;S.jerk=gradient(S.accel,t);
-S.pedal=L.drv_Accpdl_pos*100;S.brake=L.drv_Brkpdl_pos*100;
+S.pedal=L.drv_AccPdl_pos*100;S.brake=L.drv_BrkPdl_pos*100;
+if isfield(L,'sta_CCFlag')
+    S.cruise=L.sta_CCFlag;
+    S.ccSpeed=L.drv_CCSetSpeed_kmh;
+end
 S.current=L.eess_PresBatCur;S.voltage=L.eess_PresBatVolt;S.soc=L.HVB_SOC_Actl;
 S.temp=L.HVB_AvgCellTemp;S.ocv=L.HVB_PackOCV_V;S.resistance=L.HVB_PackResistance_Ohm;
 S.charge=L.HVB_MaxChrgCurr;S.discharge=L.HVB_MaxDischrgCurr;
