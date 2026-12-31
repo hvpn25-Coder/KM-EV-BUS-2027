@@ -3,8 +3,7 @@ function runAnalysisTests(inputs)
 root=fileparts(mfilename('fullpath'));
 model=fullfile(fileparts(root),'Modeling');
 if nargin==0
-    f=dir(fullfile(fileparts(root),'Simulation','*.mat'));
-    inputs=fullfile({f.folder},{f.name});
+    inputs=evFindRuns(fullfile(fileparts(root),'Simulation'));
 end
 inputs=cellstr(string(inputs));
 assert(~isempty(inputs),'Supply at least one complete saved run.')
@@ -47,6 +46,8 @@ r=evAnalyze(bad,P,cfg,model);assert(abs(r.k.aliasError-1)<1e-8)
 bad.eess_average_Temperature=L.HVB_AvgCellTemp;
 r=evAnalyze(rmfield(bad,'HVB_AvgCellTemp'),P,cfg,model);
 assert(r.k.temperature==max(L.HVB_AvgCellTemp))
+bad=L;bad.eess_T_CellAvg=L.HVB_AvgCellTemp+2;
+r=evAnalyze(bad,P,cfg,model);assert(abs(r.k.aliasError-2)<1e-8)
 clear x bad r L P
 out=tempname;mkdir(out)
 missing=fullfile(out,'missing.mat');
@@ -57,10 +58,16 @@ assert(numel(runs)==numel(inputs))
 html=fileread(file);
 assert(~contains(html,'"consumption":[]'))
 assert(contains(html,['"targets":' jsonencode(defaults)]))
+assert(contains(html,'Run overview') && contains(html,'Drive cable heat'))
 assert(contains(html,'missing.mat') && contains(html,'Terminal energy waterfall') && ~contains(html,'/*DATA*/'))
 for i=1:numel(inputs)
     x=load(inputs{i},'logout','sMP');L=evDriverNames(x.logout);k=runs{i}.k;
     P=x.sMP;
+    overview=runs{i}.overview;
+    assert(size(overview.rows,2)==3 && overview.hasCable==isfield(L,'hvs_cables_WasteHeat_power'))
+    if isfield(L,'eess_T_CellAvg')
+        assert(isequal(L.eess_T_CellAvg,L.HVB_AvgCellTemp,L.eess_average_Temperature))
+    end
     if isfield(L,'sta_CCFlag')
         r=P.bdry.env.road;
         flag=interp1(r.m_Way,r.sta_CCFlag,min(L.m_Way,r.m_Way(end)),'previous');

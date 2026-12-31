@@ -7,7 +7,7 @@ Open `EVBusSimulation.m` in MATLAB and click **Run**. The launcher finds the sib
 3. Select a cell to see its parameter name and original value below the grid. **Reset parameter** restores that whole parameter, including every page of a selected map. **Reset tab** and **Reset all** restore larger groups. Reopen the launcher to pick up changes saved in Excel.
 4. Click **Run and save**. Wait for the saved filename, distance and final SOC to appear at the bottom.
 
-Each run creates `EV_Bus_2027_<route>_<mode>_yyyyMMdd_HHmmss_SSS.mat` beside the script. Inspect `sMP.routeMode` and `sMP.bdry.env.road` for the mode and original stations. The runtime `sMP.route` matrix holds the planned elapsed seconds, km/h, percent grade and °C.
+Each run creates `EV_Bus_2027_<route>_<mode>_yyyyMMdd_HHmmss_SSS.mat` in `Simulation/Results`. Inspect `sMP.routeMode` and `sMP.bdry.env.road` for the mode and original stations. The runtime `sMP.route` matrix holds the planned elapsed seconds, km/h, percent grade and °C.
 
 **Time based** follows the schedule, including planned stop intervals, even when vehicle speed deviates from the target. **Distance based** looks up speed, grade and ambient temperature at the actual position. The displayed route duration is an estimate. The bus brakes at each stop, waits at standstill, then departs. After the final dwell the model allows one logging interval to capture completion. A timeout at twice the planned duration plus 300 seconds saves a partial run if the bus cannot finish.
 

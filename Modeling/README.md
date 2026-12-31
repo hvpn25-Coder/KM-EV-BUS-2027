@@ -1,11 +1,13 @@
 # EV Bus 2027
 
+See the [model architecture and signal tracing guide](Architecture.md) for the subsystem hierarchy, local signal tags and logging paths.
+
 Set MATLAB’s current folder to `Modeling` and run `run_EV_Bus_2027`. The script opens the model, simulates Stuttgart to Hamburg, checks the signals listed in Excel and plots the results.
 
 - Edit the vehicle parameters in `EV_Bus_2027_Model_Info.xlsx` and save the workbook before running. The model reads both parameter sheets at initialization.
 - The default drive cycle is `Route/Stuttgart_Hamburg.mat`. Select another drive in [EVBusSimulation](../Simulation/EVBusSimulation.m). See the [route catalogue](Route/README.md) for data sources and assumptions.
 - Inspect `sMP` and `logout` in the MATLAB workspace after the run. The default logging interval is 0.1 seconds.
-- To generate a saved run for analysis, use **Run and save** in [EVBusSimulation](../Simulation/EVBusSimulation.m). The MAT file contains `sMP` and `logout` and is saved in `Simulation/`.
+- To generate a saved run for analysis, use **Run and save** in [EVBusSimulation](../Simulation/EVBusSimulation.m). The MAT file contains `sMP` and `logout` and is saved in `Simulation/Results/`.
 
 Simulink can recreate `slprj/` and `*.slxc` during normal use. Git ignores these cache files.
 
@@ -32,6 +34,8 @@ In the Signals sheet, list the existing field first and separate plain logout na
 The **Pack capacity** value in `sMP Parameters!D27` sets both `sMP.ctrl.bms.BMS_EOL_LimCellCpAh` and `sMP.phys.eess.cell_capacity` in Ah per pack. The SOC calculation applies the parallel pack count and battery health once.
 
 The **Drive cable resistance** in `sMP Parameters!D54` defaults to an assumed 0.005 Ω for the combined drive supply and return paths. `logout.hvs_cables_WasteHeat_power` is the square of the summed inverter DC currents times this resistance, divided by 1000 for kW. It adds to traction demand and reduces energy returned during braking. The model assumes a common DC voltage and excludes auxiliary wiring. Set the resistance to zero for ideal cables.
+
+Average cell temperature is logged in °C as `logout.HVB_AvgCellTemp`, `logout.eess_average_Temperature` and `logout.eess_T_CellAvg`. The three fields share one modeled temperature.
 
 Battery current (A) and terminal power are positive during charge. The Signals sheet logs terminal power in kW for `HVB_Pwr_Cval` and W for `eess_BatHW_P_SysPwr`. Earlier logs used kW for both. Total battery heat is in kW for `eess_wasteHeat_power` and W for `eess_BatHW_P_SysLossPwr`. The latter used kW in logs predating the drive DC-link channels. `HVB_PackLoss_W` is for one pack.
 

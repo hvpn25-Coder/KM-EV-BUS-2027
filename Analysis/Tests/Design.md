@@ -14,3 +14,7 @@ Use a standalone MATLAB UIFigure with a grid layout. File selection, reference, 
 | Comparison | Saved parameters and route arrays | Exact differences and normalized results | Control confounders before attribution |
 
 Build the data checks and integration functions first, then diagnostics, self-contained graphics, controls and validation. Check physical closure, single and multi-run rendering, invalid input and user actions.
+
+## Run overview
+
+Keep the existing UIFigure and foreground callbacks. Discover current and legacy runs through one helper. Use one full-resolution summary for the reference tab and report, including cable heat, pack capacity, temperature aliases and cruise operation. Validate with both route modes and a historical run.

@@ -2,11 +2,14 @@ function EVBusAnalysis
 % Select saved EV bus simulations, a baseline and report options.
 root=fileparts(mfilename('fullpath'));
 simDir=fullfile(fileparts(root),'Simulation');
+modelDir=fullfile(fileparts(root),'Modeling');
+browseDir=fullfile(simDir,'Results');
+if ~isfolder(browseDir),browseDir=simDir;end
 c=jsondecode(fileread(fullfile(root,'Config','analysis.json')));
 targetFile=fullfile(root,'Config','EngineeringTargets.xlsx');
 c.targets=evTargets(targetFile);
 paths={};output=fullfile(root,'Results');
-fig=uifigure('Name','EV Bus 2027 | Engineering analysis','Visible','off','Position',[95 70 1110 720]);
+fig=uifigure('Tag','EVBusAnalysis','Name','EV Bus 2027 | Engineering analysis','Visible','off','Position',[95 70 1110 720]);
 grid=uigridlayout(fig,[6 1],'RowHeight',{36,32,'1x',30,32,40},'Padding',[16 12 16 14]);
 titleRow=uigridlayout(grid,[1 3],'ColumnWidth',{'1x',140,130},'Padding',[0 0 0 0]);
 uilabel(titleRow,'Text','Vehicle energy and performance review','FontSize',20,'FontWeight','bold');
@@ -24,6 +27,12 @@ list=uitable(cg,'Tag','RunList','ColumnName',{'Include','MAT file','Mode','Size 
     'ColumnEditable',[true false false false false],'ColumnFormat',{'logical','char','char','numeric','char'}, ...
     'ColumnWidth',{75,'3x',155,95,'2x'},'RowName',{},'CellEditCallback',@changed);
 uilabel(cg,'Text','Vehicle settings come from saved sMP. Engineering targets come from Excel.');
+overviewTab=uitab(tabs,'Title','Run overview','Tag','RunOverview');
+ogView=uigridlayout(overviewTab,[3 1],'RowHeight',{32,'1x',40});
+overviewTitle=uilabel(ogView,'FontWeight','bold','FontSize',15);
+overviewTable=uitable(ogView,'Tag','OverviewTable','RowName',{}, ...
+    'ColumnName',{'Measure','Reference run','Context'},'ColumnWidth',{'4x','3x','6x'});
+overviewNote=uilabel(ogView,'WordWrap','on');
 stopTab=uitab(tabs,'Title','Stop comparison','Tag','StopComparison');
 stopLayout=uigridlayout(stopTab,[3 1],'RowHeight',{30,'1x',48});
 stopTitle=uilabel(stopLayout,'FontWeight','bold','FontSize',15,'Tag','StopTitle');
@@ -54,7 +63,7 @@ tabs.SelectionChangedFcn=@readSignals;
 sections=uitab(tabs,'Title','Report sections');
 sg=uigridlayout(sections,[6 3],'RowHeight',repmat({'1x'},1,6));
 ids={'Configuration','Route','Consumption','Energy','Battery','BMS','Drive','Gears','Dynamics','Driver','Performance','Braking','Auxiliary','Diagnostics','Sensitivity','Comparison','Actions'};
-labels={'Vehicle configuration','Route and duty cycle','Consumption and range','Energy balance','Battery and thermal','BMS limits','Motors and inverters','Gears and final drive','Road loads','Speed tracking','Vehicle capability','Brake recovery','Auxiliary loads','Diagnostic events','Sensitivity estimates','Run comparison','Recommendations'};
+labels={'Vehicle configuration','Route and duty cycle','Consumption and range','Energy balance','Battery and thermal','BMS limits','Motors, inverters and cables','Gears and final drive','Road loads','Speed tracking','Vehicle capability','Brake recovery','Auxiliary loads','Diagnostic events','Sensitivity estimates','Run comparison','Recommendations'};
 checks=gobjects(size(ids));
 for j=1:numel(ids),checks(j)=uicheckbox(sg,'Text',labels{j},'Value',true);end
 uilabel(sg,'Text','Overview, quality and methods always included.','WordWrap','on');
@@ -91,6 +100,25 @@ fig.Visible='on';
             modeLabel.Text='';
         else
             modeLabel.Text=['Mode   ' list.Data{baseline.Value,3}];
+        end
+        if tabs.SelectedTab==overviewTab
+            overviewTable.Data={};overviewTitle.Text='Select a reference run.';overviewNote.Text='';
+            if isempty(paths),return,end
+            try
+                overviewTitle.Text='Checking the reference run...';drawnow limitrate nocallbacks
+                snapshot=load(paths{baseline.Value},'logout','sMP');
+                result=evAnalyze(snapshot.logout,snapshot.sMP,c,modelDir);
+                overviewTitle.Text=sprintf('%s   |   %s',result.route.name,result.stopReview.mode);
+                overviewTable.Data=result.overview.rows;
+                overviewNote.Text=sprintf('%d of %d stops observed. Maximum DC balance error %.3g kW. See Signal review for channel names and units.', ...
+                    result.stopReview.observed,result.stopReview.planned,result.k.dcResidual);
+                if result.overview.capacityError>0 || result.k.aliasError>1e-5
+                    overviewNote.Text='Check the saved capacity fields and signal aliases before interpreting these results.';
+                end
+            catch err
+                overviewTitle.Text='Unable to analyze this reference run.';overviewNote.Text=err.message;
+            end
+            return
         end
         if tabs.SelectedTab==stopTab
             stopTable.Data={};stopNote.Text='';stopTitle.Text='Select a reference run.';
@@ -141,7 +169,7 @@ fig.Visible='on';
         try
             caption.Text='Reading the reference log...';drawnow limitrate nocallbacks
             saved=load(paths{baseline.Value},'logout','sMP');
-            previewRows=evSignalReview(saved.logout,fullfile(fileparts(root),'Modeling'),[],saved.sMP);
+            previewRows=evSignalReview(saved.logout,modelDir,[],saved.sMP);
             groups=unique(previewRows(:,1),'stable');
             if ~isempty(groups)
                 groups(strcmp(groups,'Drive'))={'Electric drive'};
@@ -181,13 +209,11 @@ fig.Visible='on';
         end
     end
     function discover(~,~)
-        f=dir(fullfile(simDir,'*.mat'));
-        paths={};
-        if ~isempty(f),paths=fullfile({f.folder},{f.name});end
+        paths=evFindRuns(simDir);
         fillList(1)
     end
     function browse(~,~)
-        [names,folder]=uigetfile('*.mat','Choose saved simulations',simDir,'MultiSelect','on');
+        [names,folder]=uigetfile('*.mat','Choose saved simulations',browseDir,'MultiSelect','on');
         if isequal(names,0),return,end
         old=find(cell2mat(list.Data(:,1)));
         files=fullfile(folder,cellstr(names));

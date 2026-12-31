@@ -3,7 +3,10 @@ function R=evAnalyze(L,P,c,modelDir)
 assert(isstruct(L)&&isscalar(L)&&isstruct(P)&&isscalar(P),'Expected scalar logout and sMP structures.')
 R.fields=fieldnames(L);
 R.notes={};
-if ~isfield(L,'HVB_AvgCellTemp') && isfield(L,'eess_average_Temperature'),L.HVB_AvgCellTemp=L.eess_average_Temperature;end
+if ~isfield(L,'HVB_AvgCellTemp')
+    if isfield(L,'eess_T_CellAvg'),L.HVB_AvgCellTemp=L.eess_T_CellAvg;
+    else,L.HVB_AvgCellTemp=L.eess_average_Temperature;end
+end
 t=double(L.sec(:));n=numel(t);
 assert(n>=2 && all(isfinite(t)) && all(diff(t)>0),'Time must be finite, strictly increasing and free of duplicates.')
 for name=fieldnames(L)'
@@ -261,7 +264,7 @@ if evLegacyBatteryPower(L)
     R.notes{end+1}='Legacy log. Battery SysPwr is in kW in this run.';
 end
 checks={'HVB_Pwr_Cval',-S.battery;'eess_BatHW_P_SysPwr',systemPower; ...
-    'HVB_Curr_Cval',S.current;'eess_average_Temperature',S.temp; ...
+    'HVB_Curr_Cval',S.current;'eess_average_Temperature',S.temp;'eess_T_CellAvg',S.temp; ...
     'eess_wasteHeat_power',S.heat;'eess_BatHW_P_SysLossPwr',heatAlias};
 for j=1:size(checks,1)
     if isfield(L,checks{j,1}),K.aliasError=max(K.aliasError,max(abs(L.(checks{j,1})-checks{j,2})));end
@@ -281,6 +284,7 @@ S.eta=NaN(n,1);tr=S.shaft>c.minimumPowerKW;re=S.shaft<-c.minimumPowerKW;
 S.eta(tr)=100*S.shaft(tr)./S.dc(tr);S.eta(re)=100*S.dc(re)./S.shaft(re);
 K.lowEfficiency=sec(S.eta<c.lowEfficiencyPct);
 [R,ix]=evDetail(R,S,P,c,K);
+R.overview=evRunOverview(L,P,R.k);
 try
     [R.signalRows,R.native]=evSignalReview(rawLog,modelDir,ix,P);
 catch err

@@ -1,8 +1,16 @@
 # EV Bus 2027 engineering analysis
 
-In MATLAB, open the Analysis folder and run `EVBusAnalysis`. The app lists the saved MAT files in the sibling Simulation folder. Select files with the Include checkboxes, choose the reference and press **Generate HTML report**. Use **Add MAT files** to browse elsewhere. Choosing the reference also selects it. Refresh rescans Simulation and resets the selection.
+In MATLAB, open the Analysis folder and run `EVBusAnalysis`. The app lists the saved MAT files in `Simulation/Results` and the original `Simulation` folder, newest first. Select files with the Include checkboxes, choose the reference and press **Generate HTML report**. Use **Add MAT files** to browse elsewhere. Choosing the reference also selects it. Refresh rescans Simulation and resets the selection.
 
 **Report sections** controls the optional chapters. Overview, data quality and methods are always visible. The output folder defaults to Analysis/Results. The app opens the result in the default browser unless you clear the checkbox.
+
+## Run overview
+
+The GUI and HTML share a summary calculated from the full log. It shows energy and tracking, actual cruise distance, pedal input during cruise, combined drive cable heat, pack capacity, temperature, logging interval and energy closure. The report compares the two stored capacity fields when both exist. A missing cable channel is marked unavailable in the overview.
+
+Signal review reads all three average cell temperature names from the workbook. Historical files may have only one or two of them. A legacy source is identified in the table. The analysis checks agreement between recorded channels.
+
+Previous HTML reports are preserved in `Results/Archive`. Regenerate from a MAT file for the current calculations.
 
 ## Stop comparison
 
@@ -21,7 +29,7 @@ Both the GUI and evBusReport read the workbook. GUI edits take priority for the 
 Run the following from Analysis. The first selected file is the comparison reference.
 
 ```matlab
-[names,folder] = uigetfile('../Simulation/*.mat','Choose runs','MultiSelect','on');
+[names,folder] = uigetfile('../Simulation/Results/*.mat','Choose runs','MultiSelect','on');
 if ~isequal(names,0)
     [file,runs] = evBusReport(fullfile(folder,cellstr(names)));
     web(file,'-browser')

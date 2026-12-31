@@ -106,7 +106,10 @@ end
         source=key;state='Recorded';
         if ~isfield(L,key)
             legacy=strrep(strrep(key,'pne_brk_','pne_brake_'),'FiGradeRes','FiGradesRes');
-            if strcmp(key,'BrkPdlPosn_Cval')
+            if ismember(key,{'HVB_AvgCellTemp','eess_T_CellAvg','eess_average_Temperature'})
+                known=intersect({'HVB_AvgCellTemp','eess_T_CellAvg','eess_average_Temperature'},fieldnames(L),'stable');
+                if ~isempty(known),legacy=known{1};end
+            elseif strcmp(key,'BrkPdlPosn_Cval')
                 legacy='drv_BrkPdlPosn_Cval';
                 if ~isfield(L,legacy),legacy='drv_BrkPdl_pos';end
             end

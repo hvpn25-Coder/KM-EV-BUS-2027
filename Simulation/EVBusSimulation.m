@@ -440,7 +440,9 @@ fig.Visible='on';
             dlg.Message='Saving logged signals and parameters...';
             drawnow
             filename=['EV_Bus_2027_' tripName '_' sMP.routeMode '_' char(datetime('now','Format','yyyyMMdd_HHmmss_SSS')) '.mat'];
-            target=fullfile(folder,filename);
+            resultDir=fullfile(folder,'Results');
+            if ~isfolder(resultDir),mkdir(resultDir);end
+            target=fullfile(resultDir,filename);
             assert(~isfile(target),'Output already exists. Please run again.')
             save(target,'logout','sMP','-v7.3')
             status.Text=sprintf('Saved %s   |   %.3f km   |   Final SOC %.2f%%',filename, ...

@@ -1,0 +1,11 @@
+# Local diagnostics and Simulink build products
+/.evcheck/
+slprj/
+*.slxc
+*.asv
+~$*.xlsx
+
+# Generated runs and portable reports. Keep route and support MAT files.
+/Simulation/*.mat
+/Simulation/Results/*.mat
+/Analysis/Results/*.html
