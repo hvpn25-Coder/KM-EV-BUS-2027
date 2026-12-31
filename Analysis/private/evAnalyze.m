@@ -86,7 +86,9 @@ if isfield(P,'distanceMode') && P.distanceMode
     R.route.completed=logical(L.env_routeComplete(end));
 end
 S.accel=L.mec_veh_transAcc;S.jerk=gradient(S.accel,t);
-S.pedal=L.drv_AccPdl_pos*100;S.brake=L.drv_BrkPdl_pos*100;
+S.pedal=L.drv_AccPdl_pos*100;S.brake=L.drv_BrkPdlPosn_Cval*100;
+S.brakeDemand=S.brake;
+if isfield(L,'cpc_CCBrakeReq'),S.brakeDemand=S.brake+100*L.cpc_CCBrakeReq;end
 if isfield(L,'sta_CCFlag')
     S.cruise=L.sta_CCFlag;
     S.ccSpeed=L.drv_CCSetSpeed_kmh;

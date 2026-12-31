@@ -3,7 +3,7 @@
 Open `EVBusSimulation.m` in MATLAB and click **Run**. The launcher finds the sibling `Modeling` folder automatically.
 
 1. Select a **Route** and choose **Time based** or **Distance based** beside it. Stuttgart to Hamburg in distance mode is the GUI default. The [route catalogue](../Modeling/Route/README.md) describes the ten additional drives. Reopen the launcher after adding route files.
-2. Choose a subsystem tab. Use the dropdown within a tab to switch between settings, curves and maps. Double-click a value and press Enter to commit it. **Preview** toggles the plot to give the table more room.
+2. **Cruise control** starts unchecked. Check it to allow the CPC to hold speed on flagged sections. **Reset all** disables it. Choose a subsystem tab. Use the dropdown within a tab to switch between settings, curves and maps. Double-click a value and press Enter to commit it. **Preview** toggles the plot to give the table more room.
 3. Select a cell to see its parameter name and original value below the grid. **Reset parameter** restores that whole parameter, including every page of a selected map. **Reset tab** and **Reset all** restore larger groups. Reopen the launcher to pick up changes saved in Excel.
 4. Click **Run and save**. Wait for the saved filename, distance and final SOC to appear at the bottom.
 

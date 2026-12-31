@@ -69,7 +69,7 @@ sz=min([1190 740],screen(3:4)-[60 100]);
 fig=uifigure('Name','EV Bus 2027 | Vehicle configurator','Tag','EVBusSimulation', ...
     'Visible','off','Position',[round((screen(3:4)-sz)/2) sz]);
 root=uigridlayout(fig,[3 1],'RowHeight',{36,'1x',40},'Padding',[12 10 12 10],'RowSpacing',8);
-head=at(uigridlayout(root,[1 5],'ColumnWidth',{215,42,'1x',155,185},'Padding',[0 0 0 0]),1,1);
+head=at(uigridlayout(root,[1 6],'ColumnWidth',{207,39,'1x',137,130,175},'Padding',[0 0 0 0]),1,1);
 at(uilabel(head,'Text','Vehicle configurator','FontSize',20,'FontWeight','bold'),1,1);
 at(uilabel(head,'Text','Route'),1,2);
 routes=dir(fullfile(modelDir,'Route','*.mat'));
@@ -90,7 +90,9 @@ routeMode=at(uidropdown(head,'Items',{'Time based','Distance based'}, ...
     'ItemsData',{'time','distance'},'Value','distance','Tag','RouteMode', ...
     'Tooltip','Follow elapsed time or actual vehicle position. Distance mode waits at each stop.', ...
     'ValueChangedFcn',@loadRoute),1,4);
-summary=at(uilabel(head,'HorizontalAlignment','right','FontWeight','bold'),1,5);
+cruise=at(uicheckbox(head,'Text','Cruise control','Value',false,'Tag','CruiseEnabled', ...
+    'Tooltip','Enable CPC speed control on flagged route sections only.'),1,5);
+summary=at(uilabel(head,'HorizontalAlignment','right','FontWeight','bold'),1,6);
 tabs=at(uitabgroup(root),2,1);
 foot=at(uigridlayout(root,[1 4],'ColumnWidth',{'1x',110,110,150},'Padding',[0 0 0 0]),3,1);
 status=at(uilabel(foot,'Text','Changes apply to this session. Excel stays unchanged.', ...
@@ -343,6 +345,7 @@ fig.Visible='on';
     end
 
     function resetAll(~,~)
+        cruise.Value=false;
         revert(1:size(rows,1))
     end
 
@@ -409,7 +412,7 @@ fig.Visible='on';
             oldPath=path;
             undoPath=onCleanup(@()path(oldPath));
             addpath(modelDir)
-            sMP=evBusInit(rows(editable,2:3),routeChoice.Value,routeMode.Value);
+            sMP=evBusInit(rows(editable,2:3),routeChoice.Value,routeMode.Value,cruise.Value);
             [~,tripName]=fileparts(sMP.routeFile);
             mdl='EV_Bus_2027';
             file=fullfile(modelDir,[mdl '.slx']);

@@ -125,7 +125,7 @@ for j=1:numel(shift)
     R.shifts(j,:)=[t(z) km(z) S.gear(u) S.gear(z) S.speed(z) S.rpm(u) S.rpm(z) S.torque(u) S.torque(z) S.reserve(z)];
 end
 K.hunts=nnz(hunt);
-K.peakDecelKW=max(S.braking);K.brakeMismatch=max(abs(S.serviceN+max(-S.wheelN,0)-S.brake*P.brake/100));
+K.peakDecelKW=max(S.braking);K.brakeMismatch=max(abs(S.serviceN+max(-S.wheelN,0)-S.brakeDemand*P.brake/100));
 K.peakDriveLimit=max(S.driveKW);K.peakChargeLimit=max(S.chargeKW);
 K.maxThermalRate=max(gradient(S.temp,t)*60);
 events={};counts={}; spikes=abs(S.dcError)+abs(S.axleError)+abs(S.driveError)+abs(S.shaft-S.gearLoss-S.gearPower);

@@ -31,7 +31,7 @@ for j=1:size(raw,1)
             continue
         end
         state='Calculated';lo=NaN;hi=NaN;
-        data=L;
+        data=evDriverNames(L);
         for f=1:numel(fields)
             name=fields{f};
             if isfield(data,name),continue,end
@@ -70,6 +70,11 @@ if isfield(L,'sta_CCFlag')
     group='Driver';
     append('sta_CCFlag','1','Cruise control active')
     append('drv_CCSetSpeed_kmh','km/h','Cruise speed setting')
+end
+if isfield(L,'cpc_CCBrakeReq')
+    group='CPC';
+    append('cpc_CCTractionReq','1','Cruise traction request')
+    append('cpc_CCBrakeReq','1','Cruise brake request')
 end
 if isfield(L,'m_Way')
     group='Environment';

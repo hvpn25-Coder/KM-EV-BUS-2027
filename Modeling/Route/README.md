@@ -26,9 +26,9 @@ Each MAT file contains only `sMP`. Its `sMP.bdry.env.road` structure has six fie
 | `s_StopTime` | Dwell in seconds at each station, zero where there is no dwell |
 | `altitude_abs_startPos_m` | Scalar starting altitude in metres |
 | `pct_Slope` | Signed road grade in percent, positive uphill |
-| `sta_CCFlag` | 1 for active cruise control, 0 for normal driver control |
+| `sta_CCFlag` | 1 permits cruise when enabled, 0 requires driver control |
 
-Each flag applies from its station up to the next one. Use contiguous ones to hold the entry speed with the existing PI driver. Set the flag to zero before decelerating for a stop, at the stop and at the final station. The model uses actual position in distance mode and the scheduled station times in time mode. It logs the active state as `logout.sta_CCFlag` and the set speed as `logout.drv_CCSetSpeed_kmh` (zero when inactive). Older routes without the field default to inactive.
+Each flag applies from its station up to the next one. Use contiguous ones to mark eligible sections. Cruise defaults to off. Enable it in the configurator or pass true as the fourth argument to `evBusInit`. The setting is saved in `sMP.ctrl.cpc.cruiseEnabled`. The CPC uses a separate PI controller with the same gains and continuous integral tracking for smooth handover. During cruise both pedals are zero. The normalized CPC requests are `logout.cpc_CCTractionReq` and `logout.cpc_CCBrakeReq`. The latter feeds both regenerative and pneumatic brake calculations. Set the flag to zero before decelerating for a stop, at the stop and at the final station. The model uses actual position in distance mode and the scheduled station times in time mode. It logs the active state as `logout.sta_CCFlag` and the set speed as `logout.drv_CCSetSpeed_kmh` (zero when inactive). Older routes without the field default to inactive.
 
 Cruise sections are scenario assumptions. The three longest constant-speed stretches per selected motorway route were screened for speeds of at least 70 km/h and grades within ±3%. At least 250 m was left inactive at both ends of each stretch. Each retained section is at least 1 km long.
 

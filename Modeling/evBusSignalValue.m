@@ -62,7 +62,7 @@ switch key
     case 'drv_v_des_kmh',u="km/h";
     case {'env_road_slope_pct','HVB_SOC_Actl'},u="%";
     case {'env_Temperature','HVB_AvgCellTemp','eess_average_Temperature'},u="°C";
-    case {'drv_AccPdl_pos','drv_BrkPdl_pos','hvs_zfCetrax_gbx_gearAct','hvs_zfCetrax_gbx_gearRatio'},u="1";
+    case {'drv_AccPdl_pos','drv_BrkPdlPosn_Cval','hvs_zfCetrax_gbx_gearAct','hvs_zfCetrax_gbx_gearRatio'},u="1";
     case {'mec_veh_FWheelTraction_info','mec_veh_FiGradeRes_info','mec_veh_FiAirDrag_info'},u="N";
     case 'mec_veh_transAcc',u="m/s²";
     case 'mec_veh_transVel',u="m/s";

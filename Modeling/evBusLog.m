@@ -34,7 +34,7 @@ logout.altitude_abs_startPos_m=repmat(road.altitude_abs_startPos_m,size(t));
 logout.pct_Slope=logout.env_road_slope_pct;
 a = channel('evDriver');
 logout.drv_AccPdl_pos = a(:,1);
-logout.drv_BrkPdl_pos = a(:,2);
+logout.drv_BrkPdlPosn_Cval = a(:,2);
 if ~P.distanceMode,logout.env_stopRequest=a(:,3);end
 a = channel('evBMS');
 logout.HVB_MaxChrgCurr = a(:,1);
@@ -63,6 +63,15 @@ logout.MaxAvlEmot1Trq_Cval = a(:,2);
 logout.MinAvlEmot1Trq_Cval = a(:,3);
 logout.ENM_TracPwrLim_Cval = a(:,4);
 logout.ENM_RecupPwrLim_Cval = a(:,5); % Positive kW magnitude
+logout.cpc_CCTractionReq = a(:,6); % Normalized request before torque limits
+logout.cpc_CCBrakeReq = a(:,7); % Fraction of full brake force
+% Verify the simulated commands before the configurator saves a run.
+active=logout.sta_CCFlag==1;
+assert(P.ctrl.cpc.cruiseEnabled || ~any(active),'Cruise active while disabled.')
+assert(all(logout.drv_AccPdl_pos(active)==0 & logout.drv_BrkPdlPosn_Cval(active)==0), ...
+    'Driver pedals must be zero during CPC cruise control.')
+assert(all(logout.cpc_CCTractionReq(~active)==0 & logout.cpc_CCBrakeReq(~active)==0), ...
+    'CPC cruise requests must be zero under driver control.')
 a = channel('evElectricDrive');
 logout.hvs_EMD1_ACT_Torque_Nm = a(:,1);
 logout.hvs_zfCetrax_em1_trqPotential_max = a(:,2);

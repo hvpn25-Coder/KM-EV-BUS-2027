@@ -12,11 +12,13 @@ t = L.sec;
 expected = floor(P.route(end,1)/P.logDt + 1e-8) + 1;
 assert(numel(t)==expected && t(1)==0 && all(abs(diff(t)-P.logDt)<1e-8),'Incomplete time log.')
 road=P.bdry.env.road;
-expectedCC=interp1(road.m_Way,road.sta_CCFlag,min(L.m_Way,road.m_Way(end)),'previous');
+expectedCC=P.ctrl.cpc.cruiseEnabled.*interp1(road.m_Way,road.sta_CCFlag,min(L.m_Way,road.m_Way(end)),'previous');
 assert(isequal(L.sta_CCFlag,expectedCC) && all(L.sta_CCFlag(L.s_StopTime>0)==0),'Cruise flag mismatch.')
 active=L.sta_CCFlag==1;
+assert(all(L.drv_AccPdl_pos(active)==0 & L.drv_BrkPdlPosn_Cval(active)==0),'Pedal input during cruise.')
+assert(all(L.cpc_CCTractionReq(~active)==0 & L.cpc_CCBrakeReq(~active)==0),'Inactive cruise request.')
 assert(all(L.drv_v_des_kmh(active)==L.drv_CCSetSpeed_kmh(active)),'Cruise speed mismatch.')
-fprintf('Cruise active for %.2f km in %d sections.\n',sum(diff(road.m_Way).*road.sta_CCFlag(1:end-1))/1000,nnz(diff([0;road.sta_CCFlag])==1))
+fprintf('Cruise active for %.2f km in %d sections.\n',P.ctrl.cpc.cruiseEnabled*sum(diff(road.m_Way).*road.sta_CCFlag(1:end-1))/1000,P.ctrl.cpc.cruiseEnabled*nnz(diff([0;road.sta_CCFlag])==1))
 assert(all(abs(L.mps_SpeedRq*3.6-L.drv_v_des_kmh)<1e-8) && isequal(L.pct_Slope,L.env_road_slope_pct))
 assert(all(diff(L.m_Way)>=-1e-6) && abs(L.m_Way(end)-road.m_Way(end))<1e-5,'Scheduled distance mismatch.')
 assert(all(L.altitude_abs_startPos_m==road.altitude_abs_startPos_m) && all(L.mps_SpeedRq(L.s_StopTime>0)==0))
@@ -141,7 +143,7 @@ netTorque=T-gbKW*1000./max(omega,1e-6);
 assert(all(abs(netTorque.*L.hvs_zfCetrax_gbx_gearRatio-L.hvs_zfCetrax_gbxOut_torque)<1e-6),'Gear torque mismatch.')
 fprintf('Gearbox loss %.4f kWh. Peak %.3f kW.\n',trapz(t,gbKW)/3600,max(gbKW))
 regen = max(0,-L.mec_veh_FWheelTraction_info);
-assert(all(abs(regen+friction-P.brake*L.drv_BrkPdl_pos)<1e-5),'Brake blending mismatch.')
+assert(all(abs(regen+friction-P.brake*(L.drv_BrkPdlPosn_Cval+L.cpc_CCBrakeReq))<1e-5),'Brake blending mismatch.')
 % Match the forward-only velocity clamp used in the dynamics subsystem.
 net = L.mec_veh_FWheelTraction_info-L.mec_veh_FiGradeRes_info-rollingForce-L.mec_veh_FiAirDrag_info-friction;
 expectedForce = max(net,-P.global.mec_massVehicle_kg/P.dt*L.mec_veh_transVel);

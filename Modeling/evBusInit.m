@@ -1,4 +1,4 @@
-function sMP = evBusInit(data,routeName,routeMode)
+function sMP = evBusInit(data,routeName,routeMode,enableCruise)
 % Use workbook defaults unless a validated GUI snapshot is supplied.
 modelDir = fileparts(mfilename('fullpath'));
 if nargin==0 || isempty(data)
@@ -130,6 +130,8 @@ if nargin<3,routeMode='time';end
 sMP.routeMode=validatestring(routeMode,{'time','distance'});
 sMP.distanceMode=double(strcmp(sMP.routeMode,'distance'));
 road=sMP.bdry.env.road;
+% Keep the route eligibility mask intact. Both PI loops track the selected
+% reference continuously so their integral states match at handover.
 % Flat lookups keep the binary flag and the cruise entry speed constant.
 idx=(1:numel(road.m_Way))';
 cc.axis=road.m_Way;
@@ -137,7 +139,10 @@ if ~sMP.distanceMode
     idx=sMP.bdry.env.stationIndex;
     cc.axis=sMP.route(:,1);
 end
-cc.flag=road.sta_CCFlag(idx);
+if nargin<4,enableCruise=false;end
+validateattributes(enableCruise,{'logical','numeric'},{'scalar','binary'})
+sMP.ctrl.cpc.cruiseEnabled=logical(enableCruise);
+cc.flag=road.sta_CCFlag(idx).*sMP.ctrl.cpc.cruiseEnabled;
 entry=find(diff([0;cc.flag])==1);
 start=zeros(size(idx));start(entry)=entry;
 cc.setKmh=3.6*road.mps_SpeedRq(idx(max(1,cummax(start)))).*cc.flag;
