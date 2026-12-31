@@ -111,7 +111,11 @@ for i=1:numel(inputs)
     if isfield(L,'mec_veh_transVel') && isfield(P,'rollV')
         v=L.mec_veh_transVel;
         normal=P.global.mec_massVehicle_kg*P.g*cos(atan(L.env_road_slope_pct/100));
-        force=P.phys.mec.wheel1.fRollCoeff*normal.*min(1,v/P.rollV);
+        mec=runs{i}.parameters.phys.mec;
+        drag=0.5*P.rho*mec.aero.aeroCdA_m2.*v.^2;
+        assert(max(abs(drag-L.mec_veh_FiAirDrag_info))<1e-6,'Drag force mismatch.')
+        assert(abs(trapz(L.sec,drag.*v)/3.6e6-k.drag)<1e-7,'Drag energy mismatch.')
+        force=mec.mec_fRollCoeffOverall*normal.*min(1,v/P.rollV);
         assert(abs(trapz(L.sec,force.*v)/3.6e6-k.rolling)<1e-7,'Rolling energy mismatch.')
     end
     if isfield(L,'hvs_cables_WasteHeat_power')

@@ -1,10 +1,10 @@
 function evBusParameterUnits(data)
 % Check workbook columns C:E before reading numeric values or displaying them.
 spec={
-    'ratio','sMP.ctrl.cpc.dep.iT sMP.global.mec_iDiffAxle sMP.phys.mec.wheel1.fRollCoeff'
+    'ratio','sMP.ctrl.cpc.dep.iT sMP.global.mec_iDiffAxle sMP.phys.mec.mec_fRollCoeffOverall'
     'kg','sMP.global.mec_massVehicle_kg'
     'm','sMP.global.mec_rWheelDriven*0.001'
-    'm²','sMP.phys.mec.aero.aeroCDA_m2'
+    'm²','sMP.phys.mec.aero.aeroCdA_m2'
     'm/s','rollV'
     's','dt logDt loadTau'
     'kg/m³','rho'
@@ -33,7 +33,7 @@ spec={
 };
 named=cellfun(@ischar,data(:,1));
 data(named,1)=regexprep(data(named,1),'\s*,\s*',',');
-used=false(size(data,1),1);
+[~,used]=evBusMetadata(data);
 for j=1:size(spec,1)
     for key=strsplit(spec{j,2})
         row=find(strcmp(data(:,1),key{1}));

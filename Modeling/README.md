@@ -11,9 +11,13 @@ Set MATLAB’s current folder to `Modeling` and run `run_EV_Bus_2027`. The scrip
 
 Simulink can recreate `slprj/` and `*.slxc` during normal use. Git ignores these cache files.
 
-## Rolling resistance
+The six **Vehicle Configuration Info** fields and `sMP.phys.mec.mec_axleConfig` are saved in `sMP` for reference only. They do not affect the simulation.
 
-Use the dimensionless coefficient `sMP.phys.mec.wheel1.fRollCoeff` in the Mechanical tab. At speed v in m/s the total rolling force is `Crr × mass × g × cos(atan(gradePercent/100)) × min(1, v/rollV)`. The speed ramp avoids a finite opposing force at rest. The four logged wheel torques already share the total load. Sum them and divide once by wheel radius in metres to recover force in N.
+## Road loads
+
+The model uses `sMP.phys.mec.aero.aeroCdA_m2` in m² to compute aerodynamic drag as `0.5 × rho × CdA × v²`. The logged force `logout.mec_veh_FiAirDrag_info` is in N.
+
+Use the dimensionless coefficient `sMP.phys.mec.mec_fRollCoeffOverall` in the Mechanical tab. At speed v in m/s the total rolling force is `Crr × mass × g × cos(atan(gradePercent/100)) × min(1, v/rollV)`. The speed ramp avoids a finite opposing force at rest. The four logged wheel torques already share the total load. Sum them and divide once by wheel radius in metres to recover force in N.
 
 The analysis integrates force times vehicle speed over seconds and divides by 3,600,000 to obtain wheel energy in kWh. The model run also integrates force over distance as a cross-check. The two estimates can differ slightly at finite logging intervals.
 
@@ -31,9 +35,9 @@ Mechanical logs use `logout.mec_veh_transVel` in m/s and `logout.mec_veh_transPo
 
 In the Signals sheet, list the existing field first and separate plain logout names with commas. Column D can supply one common unit or one unit per name in the same order. The model and Simulation GUI both use evBusLog. Equal units retain equal samples. Motor speeds use RPM and the rotSpeed aliases use rad/s. Gearbox output speed is in rad/s.
 
-The **Pack capacity** value in `sMP Parameters!D27` sets both `sMP.ctrl.bms.BMS_EOL_LimCellCpAh` and `sMP.phys.eess.cell_capacity` in Ah per pack. The SOC calculation applies the parallel pack count and battery health once.
+The **Pack capacity** value in `sMP Parameters` sets both `sMP.ctrl.bms.BMS_EOL_LimCellCpAh` and `sMP.phys.eess.cell_capacity` in Ah per pack. The SOC calculation applies the parallel pack count and battery health once.
 
-The **Drive cable resistance** in `sMP Parameters!D54` defaults to an assumed 0.005 Ω for the combined drive supply and return paths. `logout.hvs_cables_WasteHeat_power` is the square of the summed inverter DC currents times this resistance, divided by 1000 for kW. It adds to traction demand and reduces energy returned during braking. The model assumes a common DC voltage and excludes auxiliary wiring. Set the resistance to zero for ideal cables.
+The **Drive cable resistance** in `sMP Parameters` defaults to an assumed 0.005 Ω for the combined drive supply and return paths. `logout.hvs_cables_WasteHeat_power` is the square of the summed inverter DC currents times this resistance, divided by 1000 for kW. It adds to traction demand and reduces energy returned during braking. The model assumes a common DC voltage and excludes auxiliary wiring. Set the resistance to zero for ideal cables.
 
 Average cell temperature is logged in °C as `logout.HVB_AvgCellTemp`, `logout.eess_average_Temperature` and `logout.eess_T_CellAvg`. The three fields share one modeled temperature.
 
@@ -45,7 +49,7 @@ Signals rows 26 and 27 map each motor's torque independently to `hvs_zfCetrax_em
 
 ## Gearbox calibration
 
-The sMP Parameters sheet stores gearbox losses in D53 as `cat(3,[gear 1],[gear 2],[gear 3])`. Each page has 18 rows of shared motor speed in rpm (D10) and 13 columns of combined signed input torque in Nm (D51). D52 lists gear numbers in order. The Simulation GUI also exposes individual cells in Electric Drive under Gearbox power loss. GUI edits apply to that simulation only.
+The sMP Parameters sheet stores gearbox losses as `cat(3,[gear 1],[gear 2],[gear 3])`. Each page has 18 rows of shared motor speed in rpm and 13 columns of combined signed input torque in Nm. The gear number vector specifies the page order. The Simulation GUI also exposes individual cells in Electric Drive under Gearbox power loss. GUI edits apply to that simulation only.
 
 The original grid is a provisional engineering assumption. Its node loss in kW is absolute input kW multiplied by a fraction. Base fractions for gears 1, 2 and 3 are 0.025, 0.018 and 0.012 respectively. Add 0.004 × (rpm / 4000)² and 0.003 × |Nm| / 1300, plus 0.003 during regeneration. The model uses the saved table directly. Editing a breakpoint does not regenerate its loss values.
 

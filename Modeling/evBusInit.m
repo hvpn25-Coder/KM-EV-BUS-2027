@@ -10,8 +10,8 @@ if nargin==0 || isempty(data)
 end
 named=cellfun(@ischar,data(:,1));
 data(named,1)=regexprep(data(named,1),'\s*,\s*',',');
-keys = {'sMP.phys.hvs.cableResistance_Ohm','sMP.global.mec_massVehicle_kg','sMP.global.mec_rWheelDriven*0.001','sMP.phys.mec.wheel1.fRollCoeff','sMP.phys.mec.aero.aeroCDA_m2','rho','g','rollV','kp','ki','iMax','brake','sMP.global.mec_iDiffAxle','shift1','shift2','loadOn','loadOff','loadTau','shiftHys','shiftRPM','driveKW','regenKW','sMP.phys.eess.HVBA_n','sMP.phys.eess.bat_soh','sMP.ctrl.bms.BMS_EOL_LimCellCpAh,sMP.phys.eess.cell_capacity','sMP.phys.eess.SOC_init','sMP.phys.eess.Temp_init','heatCap','cool','auxKW','brcPwrLim','dt','logDt'};
-sMP = struct;
+keys = {'sMP.phys.hvs.cableResistance_Ohm','sMP.global.mec_massVehicle_kg','sMP.global.mec_rWheelDriven*0.001','sMP.phys.mec.mec_fRollCoeffOverall','sMP.phys.mec.aero.aeroCdA_m2','rho','g','rollV','kp','ki','iMax','brake','sMP.global.mec_iDiffAxle','shift1','shift2','loadOn','loadOff','loadTau','shiftHys','shiftRPM','driveKW','regenKW','sMP.phys.eess.HVBA_n','sMP.phys.eess.bat_soh','sMP.ctrl.bms.BMS_EOL_LimCellCpAh,sMP.phys.eess.cell_capacity','sMP.phys.eess.SOC_init','sMP.phys.eess.Temp_init','heatCap','cool','auxKW','brcPwrLim','dt','logDt'};
+sMP = evBusMetadata(data);
 ratios = readLiteral(data,'sMP.ctrl.cpc.dep.iT');
 assert(isequal(size(ratios),[1 3]) && all(ratios>0) && ratios(1)<=10 && all(diff(ratios)<0), ...
     'Enter three descending positive ratios as a row in sMP.ctrl.cpc.dep.iT.')
@@ -22,7 +22,7 @@ for j = 1:numel(keys)
     assert(isscalar(row),'Missing or duplicate Parameter key %s',name)
     x = data{row,2};
     validateattributes(x,{'numeric'},{'scalar','finite','real'},'Parameter',name)
-    if ~ismember(name,{'sMP.phys.hvs.cableResistance_Ohm','sMP.phys.eess.Temp_init','sMP.phys.eess.SOC_init','sMP.phys.mec.wheel1.fRollCoeff','sMP.phys.mec.aero.aeroCDA_m2','ki','cool','auxKW','brcPwrLim','regenKW'})
+    if ~ismember(name,{'sMP.phys.hvs.cableResistance_Ohm','sMP.phys.eess.Temp_init','sMP.phys.eess.SOC_init','sMP.phys.mec.mec_fRollCoeffOverall','sMP.phys.mec.aero.aeroCdA_m2','ki','cool','auxKW','brcPwrLim','regenKW'})
         assert(x>0,'%s must be positive.',name)
     elseif ~strcmp(name,'sMP.phys.eess.Temp_init')
         assert(x>=0,'%s must be nonnegative.',name)
@@ -36,11 +36,11 @@ for j = 1:numel(keys)
         case {'sMP.phys.eess.HVBA_n','sMP.phys.eess.SOC_init', ...
               'sMP.phys.eess.Temp_init','sMP.phys.eess.bat_soh'}
             sMP.phys.eess.(extractAfter(name,'sMP.phys.eess.')) = x;
-        case 'sMP.phys.mec.wheel1.fRollCoeff'
-            sMP.phys.mec.wheel1.fRollCoeff = x;
-        case 'sMP.phys.mec.aero.aeroCDA_m2'
+        case 'sMP.phys.mec.mec_fRollCoeffOverall'
+            sMP.phys.mec.mec_fRollCoeffOverall = x;
+        case 'sMP.phys.mec.aero.aeroCdA_m2'
             % Cd times frontal area in m^2. The model applies rho/2.
-            sMP.phys.mec.aero.aeroCDA_m2 = x;
+            sMP.phys.mec.aero.aeroCdA_m2 = x;
         case 'sMP.global.mec_massVehicle_kg'
             sMP.global.mec_massVehicle_kg = x;
         case 'sMP.global.mec_rWheelDriven*0.001'

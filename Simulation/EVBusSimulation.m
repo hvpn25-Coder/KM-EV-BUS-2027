@@ -16,6 +16,12 @@ rows = cell(0,5);
 groups = [];
 for sheet = ["sMP Parameters","Other Parameters"]
     raw = readcell(book,'Sheet',sheet,'Range','B6:F500');
+    if sheet=="sMP Parameters"
+        % Preserve the workbook snapshot without making metadata into controls.
+        [~,isInfo]=evBusMetadata(raw(:,2:3));
+        infoRows=raw(isInfo,2:4);
+        raw(isInfo,:)=[];
+    end
     group = 0;
     for i = 1:size(raw,1)
         if ~ischar(raw{i,1}), continue, end
@@ -27,7 +33,7 @@ for sheet = ["sMP Parameters","Other Parameters"]
         groups(end+1) = group; %#ok<AGROW>
     end
 end
-evBusParameterUnits(rows(:,2:4))
+evBusParameterUnits([rows(:,2:4);infoRows])
 editable = false(size(groups));
 for i=1:numel(groups)
     for colNum=[2 4 5]
@@ -412,7 +418,7 @@ fig.Visible='on';
             oldPath=path;
             undoPath=onCleanup(@()path(oldPath));
             addpath(modelDir)
-            sMP=evBusInit(rows(editable,2:3),routeChoice.Value,routeMode.Value,cruise.Value);
+            sMP=evBusInit([rows(editable,2:3);infoRows(:,1:2)],routeChoice.Value,routeMode.Value,cruise.Value);
             [~,tripName]=fileparts(sMP.routeFile);
             mdl='EV_Bus_2027';
             file=fullfile(modelDir,[mdl '.slx']);

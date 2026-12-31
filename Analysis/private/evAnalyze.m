@@ -69,6 +69,13 @@ for motor=1:2
 end
 R.route=evRoute(P,modelDir);
 R.stopReview=evStopReview(L,P,c);
+% Normalize legacy mechanical fields only in the analysis copy.
+if ~isfield(P.phys.mec.aero,'aeroCdA_m2')
+    P.phys.mec.aero.aeroCdA_m2=P.phys.mec.aero.aeroCDA_m2;
+end
+if ~isfield(P.phys.mec,'mec_fRollCoeffOverall')
+    P.phys.mec.mec_fRollCoeffOverall=P.phys.mec.wheel1.fRollCoeff;
+end
 R.parameters=rmfield(P,'route');
 if isfield(R.parameters,'bdry'),R.parameters=rmfield(R.parameters,'bdry');end
 B=P.phys.eess;G=P.global;A=P.phys.mec.axle2;

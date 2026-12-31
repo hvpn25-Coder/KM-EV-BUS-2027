@@ -155,9 +155,9 @@ expectedForce = max(net,-P.global.mec_massVehicle_kg/P.dt*L.mec_veh_transVel);
 assert(all(abs(expectedForce-accelerationForce)<1e-5),'Longitudinal force balance mismatch.')
 assert(all(diff(distanceKm)>=0) && all(abs(distanceKm*1000-L.mec_veh_transPos)<1e-6),'Distance conversion mismatch.')
 radiusM = P.global.mec_rWheelDriven*0.001;
-dragN = 0.5*P.rho*P.phys.mec.aero.aeroCDA_m2.*L.mec_veh_transVel.^2;
+dragN = 0.5*P.rho*P.phys.mec.aero.aeroCdA_m2.*L.mec_veh_transVel.^2;
 normalN = P.global.mec_massVehicle_kg*P.g./hypot(1,L.env_road_slope_pct/100);
-rollN = normalN.*P.phys.mec.wheel1.fRollCoeff.*min(1,L.mec_veh_transVel/P.rollV);
+rollN = normalN.*P.phys.mec.mec_fRollCoeffOverall.*min(1,L.mec_veh_transVel/P.rollV);
 assert(all(abs(dragN-L.mec_veh_FiAirDrag_info)<1e-6),'Aerodynamic drag mismatch.')
 assert(all(abs(rollN-rollingForce)<1e-6),'Rolling resistance mismatch.')
 rollingKWh=trapz(t,rollingForce.*L.mec_veh_transVel)/3.6e6;

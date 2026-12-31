@@ -4,7 +4,7 @@ E=@(x)trapz(t,x)/3600;
 duration=@(x)trapz(t,double(x));
 a=P.phys.mec.axle2;d=P.phys.hvs.drvEmot;b=P.phys.eess;bm=P.ctrl.bms;
 ratio=P.global.mec_iDiffAxle;r=P.global.mec_rWheelDriven*.001;m=P.global.mec_massVehicle_kg;
-f=P.phys.mec.wheel1.fRollCoeff;drag=P.phys.mec.aero.aeroCDA_m2*P.rho/2;
+f=P.phys.mec.mec_fRollCoeffOverall;drag=P.phys.mec.aero.aeroCdA_m2*P.rho/2;
 % Operating bins use initial state and trapezoidal interval totals.
 mode=ones(n,1);mode(S.accel>.05)=2;mode(S.accel<-.05)=3;
 mode(abs(S.wheel)<.5)=4;mode(S.regen>.1)=5;mode(S.friction>.1)=6;mode(S.speed<c.stopSpeedKmh)=7;
