@@ -1,3 +1,6 @@
 # Generated Simulink caches
 *.slxc
 slprj/
+
+# Optional local reference run
+/EV_Bus_2027_example.mat

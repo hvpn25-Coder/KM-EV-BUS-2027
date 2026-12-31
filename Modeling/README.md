@@ -5,7 +5,7 @@ Set MATLAB’s current folder to `Modeling` and run `run_EV_Bus_2027`. The scrip
 - Edit the vehicle parameters in `EV_Bus_2027_Model_Info.xlsx` and save the workbook before running. The model reads both parameter sheets at initialization.
 - The default drive cycle is `Route/Stuttgart_Hamburg.mat`. Select another drive in [EVBusSimulation](../Simulation/EVBusSimulation.m). See the [route catalogue](Route/README.md) for data sources and assumptions.
 - Inspect `sMP` and `logout` in the MATLAB workspace after the run. The default logging interval is 0.1 seconds.
-- `EV_Bus_2027_example.mat` contains a saved reference run. The simulation script leaves this file unchanged.
+- To generate a saved run for analysis, use **Run and save** in [EVBusSimulation](../Simulation/EVBusSimulation.m). The MAT file contains `sMP` and `logout` and is saved in `Simulation/`.
 
 Simulink can recreate `slprj/` and `*.slxc` during normal use. Git ignores these cache files.
 
