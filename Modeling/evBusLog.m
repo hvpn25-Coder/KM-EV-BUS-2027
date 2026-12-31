@@ -34,7 +34,7 @@ logout.altitude_abs_startPos_m=repmat(road.altitude_abs_startPos_m,size(t));
 logout.pct_Slope=logout.env_road_slope_pct;
 a = channel('evDriver');
 logout.drv_AccPdl_pos = a(:,1);
-logout.drv_BrkPdlPosn_Cval = a(:,2);
+logout.BrkPdlPosn_Cval = a(:,2);
 if ~P.distanceMode,logout.env_stopRequest=a(:,3);end
 a = channel('evBMS');
 logout.HVB_MaxChrgCurr = a(:,1);
@@ -68,7 +68,7 @@ logout.cpc_CCBrakeReq = a(:,7); % Fraction of full brake force
 % Verify the simulated commands before the configurator saves a run.
 active=logout.sta_CCFlag==1;
 assert(P.ctrl.cpc.cruiseEnabled || ~any(active),'Cruise active while disabled.')
-assert(all(logout.drv_AccPdl_pos(active)==0 & logout.drv_BrkPdlPosn_Cval(active)==0), ...
+assert(all(logout.drv_AccPdl_pos(active)==0 & logout.BrkPdlPosn_Cval(active)==0), ...
     'Driver pedals must be zero during CPC cruise control.')
 assert(all(logout.cpc_CCTractionReq(~active)==0 & logout.cpc_CCBrakeReq(~active)==0), ...
     'CPC cruise requests must be zero under driver control.')

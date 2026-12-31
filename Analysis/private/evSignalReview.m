@@ -57,7 +57,7 @@ for j=1:size(raw,1)
                 append(name,'kW',sprintf('Axle %d brake power',f))
             elseif startsWith(name,'pne_brk_') || contains(name,'TiLossRollRes')
                 append(name,'Nm','Wheel torque')
-            elseif startsWith(name,'drv_')
+            elseif startsWith(name,'drv_') || strcmp(name,'BrkPdlPosn_Cval')
                 append(name,'1',[label ' fraction'])
             elseif startsWith(name,'ENM_')
                 append(name,'kW','Recuperation limit magnitude')
@@ -106,6 +106,10 @@ end
         source=key;state='Recorded';
         if ~isfield(L,key)
             legacy=strrep(strrep(key,'pne_brk_','pne_brake_'),'FiGradeRes','FiGradesRes');
+            if strcmp(key,'BrkPdlPosn_Cval')
+                legacy='drv_BrkPdlPosn_Cval';
+                if ~isfield(L,legacy),legacy='drv_BrkPdl_pos';end
+            end
             old=fieldnames(L);
             match=find(strcmpi(old,legacy),1);
             if ~isempty(match),source=old{match};end

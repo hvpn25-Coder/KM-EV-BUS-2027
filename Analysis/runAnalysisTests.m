@@ -66,7 +66,7 @@ for i=1:numel(inputs)
         flag=interp1(r.m_Way,r.sta_CCFlag,min(L.m_Way,r.m_Way(end)),'previous');
         if isfield(L,'cpc_CCBrakeReq')
             flag=flag.*P.ctrl.cpc.cruiseEnabled;
-            assert(all(L.drv_AccPdl_pos(flag==1)==0 & L.drv_BrkPdlPosn_Cval(flag==1)==0))
+            assert(all(L.drv_AccPdl_pos(flag==1)==0 & L.BrkPdlPosn_Cval(flag==1)==0))
             assert(all(L.cpc_CCBrakeReq(flag==0)==0 & L.cpc_CCTractionReq(flag==0)==0))
             assert(k.brakeMismatch<1e-5)
         end
@@ -163,7 +163,7 @@ for i=1:numel(inputs)
         [found,ix]=ismember(runs{i}.trace.time,round(L.sec(:),6));
         assert(all(found) && max(abs(raw.hvs_zfCetrax_gbxOut_rotSpeed-speed(ix)))<1e-7)
         assert(max(abs(raw.Excel_drv_AccPdl_pos-100*L.drv_AccPdl_pos(ix)))<1e-7)
-        assert(max(abs(raw.Excel_drv_BrkPdlPosn_Cval-100*L.drv_BrkPdlPosn_Cval(ix)))<1e-7)
+        assert(max(abs(raw.Excel_BrkPdlPosn_Cval-100*L.BrkPdlPosn_Cval(ix)))<1e-7)
         assert(max(abs(raw.Excel_ENM_RecupPwrLim_Cval+L.ENM_RecupPwrLim_Cval(ix)))<1e-7)
         if isfield(L,'pne_brk_Axle1_BrakingPower') && isfield(L,'mec_veh_transVel')
             assert(max(abs(raw.Excel_pne_brk_Axle1_BrakingPower-brakePower(ix)))<1e-7)
