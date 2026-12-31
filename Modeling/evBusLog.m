@@ -94,6 +94,7 @@ logout.hvs_EMD2_DC_kW = a(:,13);
 % The two installed motors share voltage, speed, torque and DC power equally.
 logout.hvs_zfCetrax_drive_emot_voltage = a(:,17);
 logout.hvs_zfCetrax_gbx_pwrLoss_info = a(:,18); % kW
+logout.hvs_cables_WasteHeat_power = a(:,19); % kW across the combined DC drive cables
 logout.hvs_zfCetrax_gbxIn_torque = a(:,1)+a(:,9); % Nm, both motors
 logout.hvs_zfCetrax_gbxIn_rotSpeed = a(:,4)*pi/30; % rad/s
 logout.hvs_zfCetrax_gbxIn_power_kW = logout.hvs_zfCetrax_gbxIn_torque.*logout.hvs_zfCetrax_gbxIn_rotSpeed/1000;

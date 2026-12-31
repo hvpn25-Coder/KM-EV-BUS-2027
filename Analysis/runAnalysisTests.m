@@ -107,6 +107,13 @@ for i=1:numel(inputs)
         force=P.phys.mec.wheel1.fRollCoeff*normal.*min(1,v/P.rollV);
         assert(abs(trapz(L.sec,force.*v)/3.6e6-k.rolling)<1e-7,'Rolling energy mismatch.')
     end
+    if isfield(L,'hvs_cables_WasteHeat_power')
+        assert(P.phys.eess.cell_capacity==P.ctrl.bms.BMS_EOL_LimCellCpAh)
+        cableA=L.hvs_zfCetrax_pe1_curDC+L.hvs_zfCetrax_pe2_curDC;
+        heat=cableA.^2*P.phys.hvs.cableResistance_Ohm/1000;
+        assert(max(abs(heat-L.hvs_cables_WasteHeat_power))<1e-8)
+        assert(abs(k.cable-trapz(L.sec,heat)/3600)<1e-7)
+    end
     if isfield(L,'hvs_BRC_ACT_PowerCh1_kW')
         dump=L.hvs_BRC_ACT_PowerCh1_kW;
         assert(abs(trapz(L.sec,dump)/3600-k.resistor)<1e-7 && max(dump)==k.peakResistor)

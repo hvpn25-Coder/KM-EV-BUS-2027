@@ -22,7 +22,7 @@
   "N·m": "maxTorque minTorque rmsTorque minReserve torqueViolation controlError",
   "rpm": "maxRPM", "rad/s": "gearPeak gearSpeedError",
   "N": "minForceReserve forceResidual zeroSpeedForce standstillForce brakeMismatch maxGradeForce peakWheel",
-  "kWh": "resistor draw returned net heat motor inverter axle friction rolling drag climb aux regen braking thermalOut kinetic stored losses climbing descending residual thermalStored thermalResidual idleAux movingAux throughput energyWindow energyRemaining electrical elecRecovery mechanical mechRecovery wheel auxRecovered alternative brakeScreen frictionAtLimit lowSpeedBrake motorHot auxRegen gearLoss gearTractionLoss gearRegenLoss",
+  "kWh": "cable resistor draw returned net heat motor inverter axle friction rolling drag climb aux regen braking thermalOut kinetic stored losses climbing descending residual thermalStored thermalResidual idleAux movingAux throughput energyWindow energyRemaining electrical elecRecovery mechanical mechRecovery wheel auxRecovered alternative brakeScreen frictionAtLimit lowSpeedBrake motorHot auxRegen gearLoss gearTractionLoss gearRegenLoss",
   "kWh/km": "perKm auxPerKm",
   "kWh/100 km": "consumption auxOpen",
   "Wh/km": "whkm rollingWh airWh",

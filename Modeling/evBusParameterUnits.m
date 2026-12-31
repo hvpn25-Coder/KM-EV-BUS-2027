@@ -23,19 +23,22 @@ spec={
     'kW','driveKW regenKW brcPwrLim auxKW sMP.phys.hvs.gbx.powerLoss_kW logout.ENM_RecupPwrLim_Cval'
     '1','sMP.phys.hvs.gbx.gearNumber'
     'count','sMP.phys.eess.HVBA_n'
-    'Ah','sMP.ctrl.bms.BMS_EOL_LimCellCpAh'
+    'Ah,Ah','sMP.ctrl.bms.BMS_EOL_LimCellCpAh,sMP.phys.eess.cell_capacity'
+    'Ω','sMP.phys.hvs.cableResistance_Ohm'
     'V','sMP.phys.hvs.drvEmot.emot_vltTab_3rdD sMP.phys.eess.ocvCharge sMP.phys.eess.ocvDischarge'
     'Ω','sMP.phys.eess.resChaTab sMP.phys.eess.resDchTab'
     'A','sMP.ctrl.bms.ChargeLimit_Current sMP.ctrl.bms.DischargeLimit_Current'
     '°C','sMP.phys.eess.Temp_init sMP.phys.eess.tempOcvChaTab sMP.phys.eess.tempOcvDchTab sMP.phys.eess.tempReChaTab sMP.phys.eess.tempReDchTab sMP.ctrl.bms.ChargeLimit_Temp sMP.ctrl.bms.DischargeLimit_Temp'
     '%','sMP.phys.eess.SOC_init sMP.phys.eess.bat_soh sMP.phys.eess.socOcvChaTab sMP.phys.eess.socOcvDchTab sMP.phys.eess.socReChaTab sMP.phys.eess.socReDchTab sMP.ctrl.bms.ChargeLimit_Soc sMP.ctrl.bms.DischargeLimit_Soc'
 };
+named=cellfun(@ischar,data(:,1));
+data(named,1)=regexprep(data(named,1),'\s*,\s*',',');
 used=false(size(data,1),1);
 for j=1:size(spec,1)
     for key=strsplit(spec{j,2})
         row=find(strcmp(data(:,1),key{1}));
         assert(isscalar(row),'Missing or duplicate parameter %s.',key{1})
-        assert(isequal(strtrim(string(data{row,3})),string(spec{j,1})), ...
+        assert(isequal(regexprep(strtrim(string(data{row,3})),'\s*,\s*',','),string(spec{j,1})), ...
             'Expected %s for %s. Check Excel column E.',spec{j,1},key{1})
         used(row)=true;
     end

@@ -55,7 +55,8 @@ assert(all(abs(L.HVB_Pwr_Cval-I.*L.eess_PresBatVolt/1000)<1e-8),'Terminal power 
 assert(all(abs(L.eess_BatHW_P_SysPwr-I.*L.eess_PresBatVolt)<1e-6),'Battery system power must be in watts.')
 assert(all(L.eess_wasteHeat_power>=0 & abs(L.eess_wasteHeat_power- ...
     battery.HVBA_n*L.HVB_PackLoss_W/1000)<1e-8),'Total battery heat mismatch.')
-usableAh = P.ctrl.bms.BMS_EOL_LimCellCpAh*battery.HVBA_n*(battery.bat_soh/100);
+assert(battery.cell_capacity==P.ctrl.bms.BMS_EOL_LimCellCpAh,'Pack capacity aliases disagree.')
+usableAh = battery.cell_capacity*battery.HVBA_n*(battery.bat_soh/100);
 fprintf('Battery health %.2f%%. Usable capacity %.2f Ah across %d packs.\n',battery.bat_soh,usableAh,battery.HVBA_n)
 assert(all(L.HVB_SOC_Actl>=0 & L.HVB_SOC_Actl<=100) && abs(L.HVB_SOC_Actl(1)-battery.SOC_init)<1e-8,'Battery SOC mismatch.')
 assert(abs(L.HVB_AvgCellTemp(1)-battery.Temp_init)<1e-8,'Initial battery temperature mismatch.')
@@ -121,6 +122,10 @@ for k = 1:2
     assert(all(abs(expected-power)<1e-6),'Motor DC power mismatch.')
     dc = dc+power;
 end
+cableA=L.hvs_zfCetrax_pe1_curDC+L.hvs_zfCetrax_pe2_curDC;
+cableKW=L.hvs_cables_WasteHeat_power;
+assert(all(cableKW>=0 & abs(cableKW-cableA.^2*P.phys.hvs.cableResistance_Ohm/1000)<1e-8),'Cable heat mismatch.')
+dc=dc+cableKW;
 dumpKW=L.hvs_BRC_ACT_PowerCh1_kW;
 acceptedKW=(L.HVB_MaxChrgCurr+L.hvs_dcLink_aux_current).*L.eess_PresBatVolt/1000;
 assert(all(abs(L.ENM_RecupPwrLim_Cval-acceptedKW-P.brcPwrLim)<1e-6),'CPC recuperation ceiling mismatch.')

@@ -195,7 +195,7 @@ fig.Visible='on';
                 if ~any(editable(ids))
                     data=data(:,[1 2 3 5]);cols={'Parameter','Source','Unit','Definition'};
                     widths={'2x','2x',75,'4x'};canEdit=false;
-                    hints(k).Text='The loss reserve comes from the drive maps. The recuperation limit changes during the run.';
+                    hints(k).Text='The loss reserve includes drive maps and cable heat. The recuperation limit changes during the run.';
                 end
             case 'curve'
                 m=numel(rows{ids(1),3});

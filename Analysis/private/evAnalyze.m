@@ -144,17 +144,23 @@ S.forceError=S.wheelN-S.required;
 availableTorque=(S.upper-1000*evGearLoss(P,S.rpm,S.upper,S.gear)./max(w,1e-6)).*S.ratio;
 S.available=(availableTorque*ratio-axleLoss(A,availableTorque,S.outRPM))/radius;
 S.forceMargin=S.available-S.required;
-S.dcError=S.battery-S.aux-S.resistor-S.dc;
+S.cable=zeros(n,1);
+if isfield(L,'hvs_cables_WasteHeat_power')
+    S.cable=L.hvs_cables_WasteHeat_power;
+elseif isfield(P.phys.hvs,'cableResistance_Ohm')
+    error('Missing logout.hvs_cables_WasteHeat_power.')
+end
+S.dcError=S.battery-S.aux-S.resistor-S.dc-S.cable;
 S.driveError=S.dc-S.motor-S.inverter-S.shaft;
 S.axleError=S.gearPower-S.axle-S.wheel;
 S.net=cumtrapz(t,S.battery)/3600;
 S.kinetic=mass*(v.^2-v(1)^2)/7.2e6;
-S.residual=S.net-cumtrapz(t,S.aux+S.resistor+S.motor+S.inverter+S.gearLoss+S.axle+S.friction+S.drag+S.rolling+S.climb)/3600-S.kinetic;
+S.residual=S.net-cumtrapz(t,S.aux+S.resistor+S.cable+S.motor+S.inverter+S.gearLoss+S.axle+S.friction+S.drag+S.rolling+S.climb)/3600-S.kinetic;
 S.altitude=cumtrapz(t,S.gradeN.*v)/(mass*P.g);
 S.sag=S.ocv-S.voltage;
 S.thermalOut=packs*P.cool*(S.temp-S.ambient)/1000;
-S.dcCapture=max(-S.dc,0);
-S.loss=S.motor+S.inverter+S.gearLoss+S.axle+S.heat;
+S.dcCapture=max(-S.dc-S.cable,0);
+S.loss=S.cable+S.motor+S.inverter+S.gearLoss+S.axle+S.heat;
 K.samples=n;K.duration=t(end)-t(1);K.km=S.km(end);K.step=median(diff(t));
 K.targetKm=trapz(P.route(:,1),P.route(:,2))/3600;
 if isfield(S,'stopRequest'),K.targetKm=P.bdry.env.road.m_Way(end)/1000;end
@@ -201,7 +207,7 @@ K.maxAccelGrade=max([NaN;S.grade(moving & S.accel>=0)],[],'omitnan');
 asc=S.grade>1 & moving;K.hillSpeed=sec(S.speed.*asc)/positive(sec(asc));
 K.hillPower=max([NaN;S.shaft(asc)],[],'omitnan');
 pow=evSummary(t,S.battery);K.draw=pow.draw;K.returned=pow.returned;K.net=pow.net;
-for key={'heat','motor','inverter','axle','friction','rolling','drag','climb','aux','regen','braking','thermalOut'}
+for key={'heat','cable','motor','inverter','axle','friction','rolling','drag','climb','aux','regen','braking','thermalOut'}
     K.(key{1})=E(S.(key{1}));
 end
 K.gearLoss=E(S.gearLoss);K.gearPeak=max(S.gearOmega);
@@ -214,7 +220,7 @@ K.gearDriveEfficiency=pct(E(max(S.gearPower,0)),E(max(S.shaft,0)));
 K.gearRegenEfficiency=pct(E(max(-S.shaft,0)),E(max(-S.gearPower,0)));
 K.gearResidual=max(abs(S.shaft-S.gearLoss-S.gearPower));
 K.gearSpeedError=max(abs(S.gearOmega.*S.ratio-w));
-K.kinetic=S.kinetic(end);K.stored=K.net+K.heat;K.losses=K.motor+K.inverter+K.gearLoss+K.axle;
+K.kinetic=S.kinetic(end);K.stored=K.net+K.heat;K.losses=K.cable+K.motor+K.inverter+K.gearLoss+K.axle;
 K.climbing=E(max(S.climb,0));K.descending=E(max(-S.climb,0));
 K.residual=S.residual(end);K.balancePct=pct(abs(K.residual),K.draw);
 K.thermalStored=packs*P.heatCap*K.tempRise/3.6e6;
@@ -227,7 +233,7 @@ K.energyWindow=ocvEnergy(B,ah,c.socFloor,c.socCeiling,S.temp(1));
 K.energyRemaining=ocvEnergy(B,ah,c.socFloor,max(c.socFloor,K.endSOC),S.temp(end));
 K.range=K.energyWindow*K.km/positive(K.stored);K.remaining=K.energyRemaining*K.km/positive(K.stored);
 K.auxRange=(K.energyWindow*K.km/positive(K.stored-K.aux))-K.range;
-K.electrical=E(max(S.dc,0));K.elecRecovery=E(max(-S.dc,0));
+K.electrical=E(max(S.dc+S.cable,0));K.elecRecovery=E(S.dcCapture);
 K.mechanical=E(max(S.shaft,0));K.mechRecovery=E(max(-S.shaft,0));K.wheel=E(max(S.wheel,0));
 K.auxRecovered=E(min(S.aux,S.dcCapture));K.regenShare=pct(K.regen,K.braking);
 K.capture=pct(K.returned,K.braking);K.regenEfficiency=pct(K.returned,K.regen);

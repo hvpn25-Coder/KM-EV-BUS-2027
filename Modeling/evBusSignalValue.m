@@ -73,7 +73,7 @@ switch key
           'HVB_PackCurrentPrev_A','HVB_Curr_Cval','eess_PresBatCur','hvs_dcLink_aux_current', ...
           'hvs_zfCetrax_pe1_curDC','hvs_zfCetrax_pe2_curDC'},u="A";
     case {'HVB_PackLoss_W','eess_BatHW_P_SysPwr','eess_BatHW_P_SysLossPwr'},u="W";
-    case {'HVB_Pwr_Cval','eess_wasteHeat_power','ENM_TracPwrLim_Cval','ENM_RecupPwrLim_Cval'},u="kW";
+    case {'HVB_Pwr_Cval','hvs_cables_WasteHeat_power','eess_wasteHeat_power','ENM_TracPwrLim_Cval','ENM_RecupPwrLim_Cval'},u="kW";
     case {'CmdTrq_Req_PTIce1','MaxAvlEmot1Trq_Cval','MinAvlEmot1Trq_Cval'},u="Nm";
     otherwise
         if endsWith(key,'_ACT_DcLinkPower'),u="W";

@@ -8,7 +8,9 @@ if nargin==0 || isempty(data)
     data = [fields; other];
     evBusParameterUnits(data)
 end
-keys = {'sMP.global.mec_massVehicle_kg','sMP.global.mec_rWheelDriven*0.001','sMP.phys.mec.wheel1.fRollCoeff','sMP.phys.mec.aero.aeroCDA_m2','rho','g','rollV','kp','ki','iMax','brake','sMP.global.mec_iDiffAxle','shift1','shift2','loadOn','loadOff','loadTau','shiftHys','shiftRPM','driveKW','regenKW','sMP.phys.eess.HVBA_n','sMP.phys.eess.bat_soh','sMP.ctrl.bms.BMS_EOL_LimCellCpAh','sMP.phys.eess.SOC_init','sMP.phys.eess.Temp_init','heatCap','cool','auxKW','brcPwrLim','dt','logDt'};
+named=cellfun(@ischar,data(:,1));
+data(named,1)=regexprep(data(named,1),'\s*,\s*',',');
+keys = {'sMP.phys.hvs.cableResistance_Ohm','sMP.global.mec_massVehicle_kg','sMP.global.mec_rWheelDriven*0.001','sMP.phys.mec.wheel1.fRollCoeff','sMP.phys.mec.aero.aeroCDA_m2','rho','g','rollV','kp','ki','iMax','brake','sMP.global.mec_iDiffAxle','shift1','shift2','loadOn','loadOff','loadTau','shiftHys','shiftRPM','driveKW','regenKW','sMP.phys.eess.HVBA_n','sMP.phys.eess.bat_soh','sMP.ctrl.bms.BMS_EOL_LimCellCpAh,sMP.phys.eess.cell_capacity','sMP.phys.eess.SOC_init','sMP.phys.eess.Temp_init','heatCap','cool','auxKW','brcPwrLim','dt','logDt'};
 sMP = struct;
 ratios = readLiteral(data,'sMP.ctrl.cpc.dep.iT');
 assert(isequal(size(ratios),[1 3]) && all(ratios>0) && ratios(1)<=10 && all(diff(ratios)<0), ...
@@ -20,14 +22,17 @@ for j = 1:numel(keys)
     assert(isscalar(row),'Missing or duplicate Parameter key %s',name)
     x = data{row,2};
     validateattributes(x,{'numeric'},{'scalar','finite','real'},'Parameter',name)
-    if ~ismember(name,{'sMP.phys.eess.Temp_init','sMP.phys.eess.SOC_init','sMP.phys.mec.wheel1.fRollCoeff','sMP.phys.mec.aero.aeroCDA_m2','ki','cool','auxKW','brcPwrLim','regenKW'})
+    if ~ismember(name,{'sMP.phys.hvs.cableResistance_Ohm','sMP.phys.eess.Temp_init','sMP.phys.eess.SOC_init','sMP.phys.mec.wheel1.fRollCoeff','sMP.phys.mec.aero.aeroCDA_m2','ki','cool','auxKW','brcPwrLim','regenKW'})
         assert(x>0,'%s must be positive.',name)
     elseif ~strcmp(name,'sMP.phys.eess.Temp_init')
         assert(x>=0,'%s must be nonnegative.',name)
     end
     switch name
-        case 'sMP.ctrl.bms.BMS_EOL_LimCellCpAh'
+        case 'sMP.ctrl.bms.BMS_EOL_LimCellCpAh,sMP.phys.eess.cell_capacity'
             sMP.ctrl.bms.BMS_EOL_LimCellCpAh = x;
+            sMP.phys.eess.cell_capacity = x;
+        case 'sMP.phys.hvs.cableResistance_Ohm'
+            sMP.phys.hvs.cableResistance_Ohm = x;
         case {'sMP.phys.eess.HVBA_n','sMP.phys.eess.SOC_init', ...
               'sMP.phys.eess.Temp_init','sMP.phys.eess.bat_soh'}
             sMP.phys.eess.(extractAfter(name,'sMP.phys.eess.')) = x;
@@ -76,6 +81,9 @@ assert(battery.bat_soh<=100,'bat_soh must be positive and at most 100 percent.')
 assert(sMP.dt<=0.05,'Check dt.')
 [drive,sMP.lossReserveW] = readDriveMaps(data);
 sMP.phys.hvs.drvEmot = drive;
+% Reserve cable heat at peak drive power and the lowest mapped bus voltage.
+peakA=(2000*sMP.driveKW+sMP.lossReserveW)/drive.emot_vltTab_3rdD(1);
+sMP.lossReserveW=sMP.lossReserveW+peakA^2*sMP.phys.hvs.cableResistance_Ohm;
 % Combined input shaft, signed torque, common motor rpm and discrete gear.
 gb.inputTorque_Nm=readVector(data,'sMP.phys.hvs.gbx.inputTorque_Nm');
 gb.gearNumber=readVector(data,'sMP.phys.hvs.gbx.gearNumber');

@@ -29,7 +29,11 @@ Mechanical logs use `logout.mec_veh_transVel` in m/s and `logout.mec_veh_transPo
 
 In the Signals sheet, list the existing field first and separate plain logout names with commas. Column D can supply one common unit or one unit per name in the same order. The model and Simulation GUI both use evBusLog. Equal units retain equal samples. Motor speeds use RPM and the rotSpeed aliases use rad/s. Gearbox output speed is in rad/s.
 
-Battery current (A) and terminal power are positive during charge. Signals row 69 logs terminal power in kW for `HVB_Pwr_Cval` and W for `eess_BatHW_P_SysPwr`. Earlier logs used kW for both. Total battery heat is in kW for `eess_wasteHeat_power` and W for `eess_BatHW_P_SysLossPwr`. The latter used kW in logs predating the drive DC-link channels. `HVB_PackLoss_W` is for one pack.
+The **Pack capacity** value in `sMP Parameters!D27` sets both `sMP.ctrl.bms.BMS_EOL_LimCellCpAh` and `sMP.phys.eess.cell_capacity` in Ah per pack. The SOC calculation applies the parallel pack count and battery health once.
+
+The **Drive cable resistance** in `sMP Parameters!D54` defaults to an assumed 0.005 Ω for the combined drive supply and return paths. `logout.hvs_cables_WasteHeat_power` is the square of the summed inverter DC currents times this resistance, divided by 1000 for kW. It adds to traction demand and reduces energy returned during braking. The model assumes a common DC voltage and excludes auxiliary wiring. Set the resistance to zero for ideal cables.
+
+Battery current (A) and terminal power are positive during charge. The Signals sheet logs terminal power in kW for `HVB_Pwr_Cval` and W for `eess_BatHW_P_SysPwr`. Earlier logs used kW for both. Total battery heat is in kW for `eess_wasteHeat_power` and W for `eess_BatHW_P_SysLossPwr`. The latter used kW in logs predating the drive DC-link channels. `HVB_PackLoss_W` is for one pack.
 
 The two installed motors split torque and power equally. Each motor logs signed DC power in W and DC input current in A, positive for driving. The em1 and em2 pwrLoss channels contain motor losses alone in kW. Inverter, gearbox and final drive losses remain separate. Reserved motor 3 and 4 power, speed and torque channels read zero.
 
